@@ -1,0 +1,159 @@
+# Seed batch — India FDE engagements, 2024–2026. Extracted 10 Dec 2026 from scoping
+# sheets and SOWs; totals recomputed in SQL. Anonymised (mapping in the private sheet).
+# pace = fde_hours / weeks. null = not stated in the source.
+
+- id: ENG-01
+  archetype: A2
+  domain: [AGENT]
+  units: "1 multi-agent analyst agent (intent classification, text-to-SQL, memory, eval, tracing, CI/CD)"
+  fde_hours: 140
+  pm_hours: 21
+  weeks: 6
+  pace: 23.3
+  source_type: signed-sow
+  period: 2025-H2
+  notes: "PM 15% of FDE. Advisory throughout; semantic layer kept in scope as guidance."
+
+- id: ENG-02
+  archetype: A2
+  domain: [MLOPS]
+  units: "2 model frameworks (global + local, multi-tenant) + ML and GenAI monitoring"
+  fde_hours: 150
+  pm_hours: 20
+  weeks: 12
+  pace: 12.5
+  source_type: scoping-sheet
+  period: 2025-H2
+  notes: "Second framework sized at ~50% of the first. PM ~13%."
+
+- id: ENG-03
+  archetype: A2
+  domain: [AGENT]
+  units: "1 multi-agent framework + fine-tuning + code modularisation"
+  fde_hours: 184
+  pm_hours: 0
+  weeks: 6
+  pace: 30.7
+  source_type: scoping-sheet
+  period: 2024-H2
+  notes: "Evaluation and iteration ~25% of hours; LLMOps overview only (OOS)."
+
+- id: ENG-04
+  archetype: A1
+  domain: [PLAT]
+  units: "Well-Architected review, 6 pillars; code review of 15 sampled pipelines; 12–14 sources"
+  fde_hours: 190
+  pm_hours: 0
+  weeks: 4
+  pace: 47.5
+  source_type: scoping-sheet
+  period: 2025-H1
+  notes: "Code-review sample dominates (80 h for 15 pipelines). Time-boxed, near full-time."
+
+- id: ENG-05
+  archetype: A1
+  domain: [PLAT, MLOPS, AGENT]
+  units: "Architecture review + 1 ML use case review + 1 GenAI use case review + gap report"
+  fde_hours: 62
+  pm_hours: 0
+  weeks: 4
+  pace: 15.5
+  source_type: scoping-sheet
+  period: 2025-H1
+  notes: "2–4 h per review topic."
+
+- id: ENG-06
+  archetype: A1
+  domain: [MLOPS]
+  units: "1 model review (features, training, serving, real-time inference, monitoring)"
+  fde_hours: 60
+  pm_hours: 0
+  weeks: 5
+  pace: 12.0
+  source_type: scoping-sheet
+  period: 2026-H1
+  notes: "Office-hours pace."
+
+- id: ENG-07
+  archetype: A3
+  domain: [MLOPS, PLAT]
+  units: "HMS→UC migration of 2 tables + 1 model end-to-end MLOps (hands-on)"
+  fde_hours: 90
+  pm_hours: 0
+  weeks: 3
+  pace: 30.0
+  source_type: scoping-sheet
+  period: 2024-H2
+  notes: "Small hands-on POC."
+
+- id: ENG-08
+  archetype: A2
+  domain: [MLOPS]
+  units: "5 model migrations: model 1 hands-on incl. CI/CD across 3 environments; models 2–5 advisory (20/15/10/5 h)"
+  fde_hours: 148
+  pm_hours: null
+  weeks: null
+  pace: null
+  source_type: scoping-sheet
+  period: 2025-H1
+  notes: "Clear example of the decreasing curve."
+
+- id: ENG-09
+  archetype: A2
+  domain: [MLOPS]
+  units: "Phase 2: inference optimisation, monitoring, retraining, CI/CD, ABAC for 1 model family"
+  fde_hours: 80
+  pm_hours: null
+  weeks: null
+  pace: null
+  source_type: scoping-sheet
+  period: 2026-H1
+  notes: ""
+
+- id: ENG-10
+  archetype: A2
+  domain: [MLOPS, AGENT, GENIE, APPS]
+  units: "Phase 3: 1 model full MLOps + passive advisory for 144 models; 1 agentic use case (2 Genie spaces, supervisor, Lakebase memory, App)"
+  fde_hours: 312
+  pm_hours: null
+  weeks: null
+  pace: null
+  source_type: scoping-sheet
+  period: 2026-H1
+  notes: "Long tail of 144 models capped at 50 h passive advisory."
+
+- id: ENG-11
+  archetype: A3
+  domain: [GENIE, AGENT]
+  units: "3 Genie agents + supervisor agent + SLM fine-tune + AI Gateway; 10–15 tables; 5–7 metric views"
+  fde_hours: 500
+  pm_hours: null
+  weeks: null
+  pace: null
+  source_type: scoping-sheet
+  period: 2026-H2
+  notes: "First-pass, exhaustive scope; not confirmed signed."
+
+- id: ENG-12
+  archetype: A3
+  domain: [GENIE]
+  units: "Genie Ontology jumpstart: 2 Genie agents, 15 tables, KPI inventory, metric views, Pages, benchmarks"
+  fde_hours: 250
+  pm_hours: 50
+  weeks: 6
+  pace: 41.7
+  source_type: signed-sow
+  period: 2026-H2
+  notes: "First-pass scoping was 500 FDE + 100 PM; contracted at 250 + 50 (prepaid T&M). PM 20%."
+
+- id: ENG-13
+  archetype: A3
+  domain: [DSPORT, MLOPS]
+  units: "DS & ML POC porting multiple existing workloads (solver, GPU, Spark tuning) on a new cloud"
+  fde_hours: 999
+  pm_hours: null
+  weeks: 16
+  pace: 62.4
+  source_type: signed-sow
+  period: 2026-H2
+  notes: "Multi-FDE (pace > 40 per FDE). Under-sizing risk: parity, UAT, post-launch support, infra ownership (~70 h swing)."

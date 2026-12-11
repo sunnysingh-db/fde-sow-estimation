@@ -1,0 +1,34 @@
+# User / team configuration for fde-sow-estimation.
+# Do NOT put personal values in this file. At run time the skill asks the user for
+# anything marked "ask", or uses values the user gives (e.g. pasted at the start of a run).
+
+user:
+  role: ask              # FDE | PM | EM
+  region_tier: india     # only India pricing is supported (pricing/rate-card-india.md)
+
+drive:
+  # outputs are local .docx/.xlsx files in the chat; Drive is read-only (no output folder needed)
+  scoping_folder: ask    # optional: where the user's past scoping sheets live
+  reference_sheet: ask   # optional: the user's reference scoping sheet ID
+
+slack:
+  scoping_channels:      # searched for references and prior scoping; override per team
+    - "#ai-fde-scoping-requests"
+    - "#fde-scoping-request"
+    - "#fdescope"
+  limitation_channels: auto   # discovered per feature (research-playbook §3)
+
+confluence_anchors:
+  - "PS Scoping"
+  - "FDE Playbook"
+  - "Scoped projects"
+
+defaults:
+  fde_count: 1
+  delivery: remote
+  buffer_pct: 15
+  pace_hours_per_week: from_archetype   # profiles/archetypes.md
+  pm: ask                               # none | partial | full; tier TPM | PM | Sr PM
+  scope_mode: ask                       # exhaustive | fit-to-ask
+  currency: USD
+  success_credit_usd: 1

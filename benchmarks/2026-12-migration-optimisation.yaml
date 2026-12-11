@@ -1,0 +1,82 @@
+# Batch 2 — India migration and platform-optimisation engagements, 2025–2026.
+# Extracted 10 Dec 2026 from signed/final SOWs and engagement (closure) reports.
+# other_delivery_hours = non-FDE Databricks delivery roles (e.g. senior consultants).
+# Anonymised (mapping kept by the benchmarks owner, not in this skill).
+
+- id: ENG-14
+  archetype: A4
+  domain: [MIG, PLAT, MLOPS]
+  units: "Cross-cloud platform migration: 12 workspaces, up to 2,700 jobs, ~53 PB data, ~550 MLflow models, up to 150 custom jars/init scripts, 6 frameworks, 21 Argo pipelines, external HMS → UC"
+  fde_hours: 2060
+  other_delivery_hours: 6120
+  pm_hours: 800
+  weeks: 39
+  pace: null
+  source_type: signed-sow
+  period: 2026-H1
+  notes: "Multi-team hands-on (1 FDE lead + 5 consultants). PM ≈ 10% of delivery hours. Utilities built: data copy, data validation (hash, shallow/deep), workspace migration, stats collection. Hypercare 2 weeks + 2 months extended support. Customer deploys to production; RACI appendix with cloud provider."
+
+- id: ENG-15
+  archetype: A4
+  domain: [MIG, PLAT]
+  units: "Advisory: cloud DWH → Databricks migration + new-cloud platform setup (strategy, prototype history load, dbt/Airflow repointing, UAT reconciliation support)"
+  fde_hours: 85
+  other_delivery_hours: 0
+  pm_hours: 15
+  weeks: 5
+  pace: 17.0
+  source_type: signed-sow
+  period: 2026-H1
+  notes: "Advisory-only migration; PM ≈ 18%. Prepaid, NET 30."
+
+- id: ENG-16
+  archetype: A4
+  domain: [MIG]
+  units: "Advisory MVP: 1 BI dashboard reconfiguration, 1 ETL job, up to 10 dashboard queries (cloud DWH → DBSQL)"
+  fde_hours: 32
+  other_delivery_hours: 0
+  pm_hours: 0
+  weeks: 1
+  pace: 32.0
+  source_type: signed-sow
+  period: 2025-H2
+  notes: "Databricks-funded MVP; customer owns PM, UAT and consumption-layer validation. ≈3 h per query incl. setup."
+
+- id: ENG-17
+  archetype: A4
+  domain: [MIG]
+  units: "Advisory: up to 5 ETL jobs (≤20 tables) OSS Spark → Databricks + 1 PDT + 1 dashboard endpoint"
+  fde_hours: 64
+  other_delivery_hours: 0
+  pm_hours: 0
+  weeks: 2
+  pace: 32.0
+  source_type: signed-sow
+  period: 2025-H2
+  notes: "≈10–12 h per ETL job advisory. As-is migration; validation limited to row counts, nulls, schema."
+
+- id: ENG-18
+  archetype: A3
+  domain: [PLAT]
+  units: "Hands-on cost/performance optimisation of top 50 production jobs (DBR upgrade → OPTIMIZE → right-size → Spark tuning), runbook, ROI notebook"
+  fde_hours: 360
+  other_delivery_hours: 1120
+  pm_hours: 234
+  weeks: 9
+  pace: null
+  source_type: signed-sow
+  period: 2026-H1
+  notes: "ACTUALS (closure report): 51 jobs optimised; budget fully consumed by early July; elapsed ~21 weeks vs 9 planned because staff were shared with a parallel migration track. ≈29 delivery hours per job. Lesson: don't run optimisation and migration with shared staff; agree a non-sale baseline window up front."
+
+- id: ENG-19
+  archetype: A1
+  domain: [PLAT]
+  units: "Optimisation & governance advisory: permissions/guardrails playbook, cost observability, code review of up to 3 jobs, optimisation of up to 3 pipelines"
+  fde_hours: 72
+  other_delivery_hours: 0
+  pm_hours: 10
+  weeks: 5
+  pace: 14.4
+  source_type: actuals
+  period: 2026-H2
+  notes: "ACTUALS (closure report): 82 hours delivered on plan, zero risks raised. Prototyping guardrails in production (cluster/serverless policies, ABAC PII) drove adoption. PM ≈ 14%."

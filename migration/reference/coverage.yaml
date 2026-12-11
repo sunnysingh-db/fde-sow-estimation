@@ -1,0 +1,91 @@
+# Machine-readable mirror of coverage.md — read by render/validate_estimate.py (GUARD-MIG: "Genie Migrate named for supported sources").
+# coverage.md stays the human source of truth. When go/geniemigrate is refreshed, update BOTH files and version_date together.
+# Stage values: GA | Beta | Private Preview | Planned (announced, e.g. "(FY27 Q4)" — treat as NOT available) | TBD | null (not applicable)
+# A source counts as "supported" when any target is GA or Beta.
+source_doc: "go/geniemigrate (Confluence UN/6995673301, version 29)"
+version_date: 2026-11-24
+
+sources:
+  - source: Azure Synapse
+    category: Cloud warehouse
+    databricks_sql: GA
+    pyspark: GA
+    sdp: Beta
+    lakeflow_designer: null
+    lakeflow_jobs: null
+  - source: Amazon Redshift
+    category: Cloud warehouse
+    databricks_sql: GA
+    pyspark: GA
+    sdp: Planned
+    lakeflow_designer: null
+    lakeflow_jobs: null
+  - source: Snowflake
+    category: Cloud warehouse
+    databricks_sql: GA
+    pyspark: GA
+    sdp: Planned
+    lakeflow_designer: null
+    lakeflow_jobs: null
+  - source: Google BigQuery
+    category: Cloud warehouse
+    databricks_sql: GA
+    pyspark: GA
+    sdp: Planned
+    lakeflow_designer: null
+    lakeflow_jobs: null
+  - source: SQL Server (T-SQL)
+    category: On-prem warehouse
+    databricks_sql: GA
+    pyspark: GA
+    sdp: Beta
+    lakeflow_designer: null
+    lakeflow_jobs: null
+  - source: Teradata
+    category: On-prem warehouse
+    databricks_sql: GA
+    pyspark: GA
+    sdp: Planned
+    lakeflow_designer: null
+    lakeflow_jobs: null
+  - source: Oracle
+    category: On-prem warehouse
+    databricks_sql: GA
+    pyspark: GA
+    sdp: Planned
+    lakeflow_designer: null
+    lakeflow_jobs: null
+  - source: Informatica PowerCenter
+    category: ETL platform
+    databricks_sql: null
+    pyspark: Beta
+    sdp: TBD
+    lakeflow_designer: null
+    lakeflow_jobs: Beta
+  - source: SSIS
+    category: ETL platform
+    databricks_sql: null
+    pyspark: Private Preview
+    sdp: Planned
+    lakeflow_designer: null
+    lakeflow_jobs: Private Preview
+  - source: Alteryx
+    category: ETL platform
+    databricks_sql: null
+    pyspark: null
+    sdp: null
+    lakeflow_designer: Beta
+    lakeflow_jobs: null
+  - source: dbt
+    category: Transformation
+    databricks_sql: TBD
+    pyspark: TBD
+    sdp: TBD
+    lakeflow_designer: null
+    lakeflow_jobs: null
+
+# Always manual conversion (not supported or not in the coverage table)
+manual_only: [Informatica IICS, IBM DataStage, Teradata BTEQ, Airflow, Control-M, Autosys, Ab Initio, Talend, Pentaho, ODI, SAS, Tidal, cron, Teradata FastLoad, Teradata MultiLoad, Teradata TPT, Oracle SQL*Loader, SQL Server Agent jobs]
+
+# Data validation inside Genie Migrate: SQL Server and Synapse only; stage unsettled (Beta vs Private Preview) — plan as NOT available unless enrolled.
+data_validation_sources: [SQL Server (T-SQL), Azure Synapse]
