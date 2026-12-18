@@ -1,16 +1,252 @@
-# fde-sow-estimation
+# 📐 fde-sow-estimation
 
-A Genie Code skill that scopes a Databricks FDE engagement and produces its SOW: customer and reference research, Top-5 triage, solution and delivery approach, a scoping document (.docx), an Estimates workbook (.xlsx) and, on request, a formal SOW (.docx).
+> **From a customer email to a signed-off SOW, with every hour traceable.**
+> A Databricks Genie skill that scopes Forward Deployed Engineering (FDE) engagements, sizes them from benchmarks and rules (not gut feel), and produces customer-ready files.
 
-* **Source:** Unity Catalog skill `sunny_uc.skills.fde-sow-estimation`, version 3.1.0
-* **Exported:** from Databricks on 11 Dec 2026
-* **Entry point:** [`SKILL.md`](SKILL.md) (see section 19 for the file map). Version history is in [`CHANGELOG.md`](CHANGELOG.md).
+| | |
+|---|---|
+| 👥 **For** | Any FDE, PM or EM in India scoping a Databricks engagement |
+| 🤖 **Runs in** | Genie One, Genie Code, Genie Agents |
+| 📦 **Source of truth** | Unity Catalog skill `sunny_uc.skills.fde-sow-estimation` |
+| 🏷️ **This repo** | v3.1.0 export (11 Dec 2026) · see Versions below |
+| 📄 **Produces** | Scoping doc `.docx` · Estimates workbook `.xlsx` · SOW `.docx` |
 
-Note: the YAML frontmatter (`name`, `description`) at the top of `SKILL.md` was reconstructed from the Unity Catalog skill description, because the skill API returns the body without frontmatter. All other files are verbatim copies.
+---
 
-## Running the tests
+## ⚡ Quick start
+
+1. 💬 Open **Genie One** (recommended, files appear as downloads in the chat) or Genie Code.
+2. Say **`fde sow`**, **`scope this`** or **`ps sow`** and paste or attach the customer email, notes, RFP or Drive link.
+3. ✅ Answer the one-message **setup** (or reply `assume`).
+4. 🎯 Reply to the **strawman + Top-5 questions** (e.g. `1=advisory, 3=2 envs, rest=default`).
+5. 👍 **Approve** the solution and delivery approach.
+6. 📥 Download `<Customer>_<UseCase>_FDE_Scoping_v1.docx` and `<Customer>_<UseCase>_FDE_Estimates_v1.xlsx`.
+7. 📝 Later: edit the workbook if needed, re-upload it and say **`generate SOW`**.
+
+> 💡 In a hurry? Say **`ballpark`** or **`rough hours`** for a low / likely / high band with no files.
+
+---
+
+## 🧭 Modes (what you can ask for)
+
+| Mode | Say… | You get |
+|---|---|---|
+| 📋 **A · Full scoping** | `scope this`, `fde sow`, `ps sow` + email/notes | Research → strawman → approval → `.docx` + `.xlsx` |
+| ❓ **B · Discovery questions** | `questions to ask the customer` | Tailored question bank by domain |
+| ✨ **C · Polish questions** | paste your draft questions | Sharper, grouped, prioritised questions |
+| 📥 **D · Customer inputs** | paste customer answers / new requirements | Re-sized **v2** with a "What Changed" table |
+| ✏️ **E · Targeted revision** | `add X`, `remove Y`, `rewrite Z` | New version, recomputed |
+| 📝 **F · SOW** | `generate SOW` (+ latest workbook) | Formal SOW `.docx` built from the workbook |
+| ⚡ **Q · Quick estimate** | `ballpark`, `rough hours` | Strawman card only, no files |
+| 🎯 **T · Blind test** | `blind test`, `backtest` | Estimate vs. actuals on a past engagement |
+
+---
+
+## 🔄 End-to-end flow (Mode A)
+
+```mermaid
+flowchart TD
+    A[📨 Inputs<br/>email · notes · RFP · Drive · Slack] --> B[⚙️ 0. Setup<br/>scope mode · PM · FDE count · pace · budget · dates]
+    B --> C[🔌 1. Connector check<br/>Drive · Gmail · Slack · Confluence · code]
+    C --> D[📋 2-3. Requirements R1..Rn<br/>Core / Guidance / Customer-owned / Optional]
+    D --> E[🏗️ 3b. Platform readiness<br/>workspace + Unity Catalog set up?]
+    E --> F[🧩 4. Archetype + domain packs]
+    F --> G[📚 5-6. History + benchmarks + research]
+    G --> H[🗺️ 7. Features · architecture · limitations]
+    H --> I[🎯 8. Strawman card + Top-5 hour-swing questions]
+    I --> J{👍 9. Solution and delivery<br/>approved?}
+    J -- no, iterate --> H
+    J -- yes --> K[🧮 10. Estimate in SQL<br/>rows · buffer · PM · weeks · scenarios · calibration]
+    K --> L[🛡️ 11. Validator<br/>0 ERROR required]
+    L --> M[📄 12. Render files<br/>Scoping .docx + Estimates .xlsx]
+    M --> N[🔁 Iterate: v2, v3…<br/>Mode D / E]
+    N --> O[📝 Mode F: SOW .docx]
+```
+
+**🚦 Two human gates:** nothing is sized before the **Top-5 triage**, and no hours or files are committed before the **solution approval**.
+
+---
+
+## 🏛️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph M[🧠 Method]
+        S[SKILL.md<br/>flow · rules · gates]
+        MOD[modules/<br/>loaded only when needed]
+    end
+    subgraph D[📊 Sizing data]
+        P[profiles/ archetypes]
+        PK[packs/ domain rows]
+        BM[benchmarks/ past engagements]
+        HH[references/ hour heuristics]
+        CL[clauses/ assumptions · OOS · deliverables]
+        PR[pricing/ India rate card]
+        MG[migration/ Genie Migrate method]
+    end
+    subgraph C[⚙️ Code]
+        V[validate_estimate.py<br/>rule checks]
+        R[renderers<br/>xlsx · docx]
+    end
+    S --> MOD
+    S --> D
+    D --> J[(estimate.json)]
+    J --> V --> R --> F[📥 .xlsx · .docx]
+```
+
+**Design principle:** *method* (judgment) is separate from *data* (numbers) and *code* (mechanical checks).
+* 🧠 **The model decides:** scope, archetype, architecture, trade-offs.
+* 📊 **Data files decide the numbers:** never sized from memory.
+* ⚙️ **Code enforces the rules and renders files:** totals are computed in SQL, checked by the validator and rendered by fixed scripts.
+
+---
+
+## 🧩 How sizing works
+
+### 1️⃣ Archetype → sizing model, pace, PM
+
+| Archetype | When | Typical FDE h | Pace h/wk |
+|---|---|---|---|
+| 🗣️ **A1** Office hours / assessment | review, WAF, best practices | 40–200 | 10–16 |
+| 🤝 **A2** Advisory + guided build | customer builds, FDE pairs | 80–320 | 20–25 |
+| 🛠️ **A3** Hands-on POC / build | build, MVP, implement | 90–1,000+ | 40 |
+| 🚚 **A4** Migration | legacy code / ETL / cross-cloud | per `migration/` | 17–40 |
+| 🔁 **A5** Subscription / retainer | N months, days per week, squad | per contract | per contract |
+
+### 2️⃣ Domain packs → mandatory rows (each with a rule ID)
+
+`GENIE` Genie & semantic layer · `AGENT` GenAI agents / AI Gateway / MCP · `MLOPS` classical ML · `DSPORT` porting DS code · `DE` data engineering · `FOUND` workspace + Unity Catalog setup · `PLAT` assessment / WAF · `APPS` Apps & Lakebase · `MIG` migration · `OPT` cost/performance
+
+### 3️⃣ The maths (always in SQL)
 
 ```
+Row hours   = heuristic baseline × archetype factor × repeat curve (100 → 85 → 60 → 45 → 30%)
+Buffer      = one row, 15% of sized FDE rows (+ migration Beta contingency)
+PM          = separate role row (none / partial / full)
+Weeks       = (FDE rows + buffer) ÷ (pace × FDE count), ≤ 40 h per FDE per week
+Calibration = within ±30% of the median of ≥ 3 comparable benchmarks, or explain why
+Scenarios   = A Guardrailed MVP · B Recommended (drives workbook) · C Full / accelerated
+```
+
+---
+
+## 🛡️ Guardrails (non-negotiables)
+
+⚙️ = enforced in code by `render/validate_estimate.py` (rule ID shown)
+
+| | Rule | Check |
+|---|---|---|
+| 🏷️ | "FDE" only, never "RSA" | ⚙️ `GUARD-TERM` |
+| 🙈 | Never name other customers; benchmarks as `ENG-xx` | ⚙️ `GUARD-LEAK` |
+| 🔗 | Every row traces to a requirement (R-n) or a rule ID | ⚙️ `STRUCT-TRACE` |
+| 🧮 | One 15% buffer row · ≤ 40 h/FDE/week · weeks match pace | ⚙️ `MATH-BUF` `MATH-CAP` `MATH-WEEKS` `MATH-SUM` |
+| 📏 | Calibrated against benchmarks | ⚙️ `CAL-BENCH` |
+| 🤖 | ML, Genie and GenAI are separate workstreams | ⚙️ `STRUCT-AI` |
+| 🏗️ | Workspace / UC not set up → FOUND rows in scope | ⚙️ `STRUCT-FOUND` |
+| 🚚 | Migration: Genie Migrate named, 7 MIG rows, no conversion % | ⚙️ `GUARD-MIG` |
+| 📜 | ≥ 30 categorised assumptions (A2–A4), short OOS, quantitative deliverables | ⚙️ `CLAUSE-ASM` `CLAUSE-OOS` `STRUCT-DELIV` |
+| 🔢 | Every number found is tabled for confirmation | ⚙️ `VOL-CONFIRM` |
+| ⚖️ | Never trade requirements for time; infeasible → OOS / Risks | judgment |
+| 🔍 | Limitations researched per feature (docs + Slack, dated); Preview → fallback | judgment |
+| 💵 | India pricing only; elsewhere `[regional rate card needed]` | judgment |
+| 🗂️ | Version, never overwrite (v1, v2… + "What Changed") | judgment |
+
+---
+
+## 📄 Outputs
+
+| File | Contents |
+|---|---|
+| 📘 **Scoping doc** `.docx` | Context, requirements, architecture, delivery approach, scenarios, quantified details, assumptions, OOS, risks, internal estimation basis (remove before sharing) |
+| 📗 **Estimates workbook** `.xlsx` | Tabs: Assumptions & OOS · Estimation · Gantt Chart · Volumetric · Pricing · hidden `_meta`. Live formulas. **System of record:** edit and re-upload it |
+| 📕 **SOW** `.docx` | Databricks standard structure, logo, Gantt and roadmap figure, conditional rows; built from the (edited) workbook |
+
+🔁 **Round trip:** workbook → `read_estimates_xlsx.py` → `estimate.json` → `build_sow_docx.py` → SOW. Your edits to the workbook flow into the SOW.
+
+---
+
+## 🗂️ Repository map
+
+```
+📐 fde-sow-estimation/
+├── SKILL.md                 🧠 entry point: rules, modes, flow, gates (sections 1–19)
+├── CHANGELOG.md             🗒️ owners, change rules, version log
+├── modules/                 🧩 loaded on demand
+│   ├── migration-genie.md      migration in scope
+│   ├── sheet-spec.md           building estimate.json
+│   ├── sow-builder.md          Mode F
+│   └── discovery-bank.md       Modes B/C, "deep interview"
+├── profiles/archetypes.md   🎭 A1–A5 sizing models, pace, PM defaults
+├── packs/domain-packs.md    📦 mandatory rows per domain (rule IDs)
+├── benchmarks/              📏 past engagements (*.yaml) · mapping-internal.md (🔒 internal)
+├── references/              📚 hour heuristics · feature catalog · research playbook · questions
+├── clauses/                 📜 assumptions · out-of-scope · deliverables
+├── pricing/rate-card-india.md 💵 FDE / PM rates
+├── migration/               🚚 Genie Migrate procedure · coverage · effort model · guardrails
+├── templates/               📝 scoping-doc and SOW templates
+├── render/                  ⚙️ validator · schema · example · xlsx/docx builders · README
+├── tests/                   🧪 validator + round-trip tests
+├── eval/                    🎯 golden set · blind-test mode · scoring · results
+└── config/profile.example.yaml ⚙️ team defaults (no personal values)
+```
+
+---
+
+## 🔌 What it connects to
+
+| Source | Used for |
+|---|---|
+| 📁 Google Drive | Inputs, past scoping sheets, edited workbooks (read only) |
+| 📧 Gmail | Scoping emails and attachments |
+| 💬 Slack | Scoping channels, feature limitations (last 6–9 months) |
+| 📘 Confluence / Glean | PS scoping, FDE playbook, scoped projects |
+| 🐍 Code execution | SQL maths, validator, renderers |
+
+The run starts with a status line, e.g. `Connectors: Drive ✅ · Gmail ✅ · Slack ✅ · Confluence ⚠️ · Code ✅`. Unread sources become assumptions (`ASM-UNREAD`), never silently skipped.
+
+---
+
+## 🧪 Quality and testing
+
+* ✅ **Every run:** the validator must show **0 ERROR** before files are rendered (Mode F: guardrails 0 ERROR, sizing issues as WARNING), plus a judgment checklist (SKILL.md §15).
+* 🎯 **Golden set** (`eval/`): any change to archetypes, packs, benchmarks or heuristics re-runs Mode T. The change is blocked if the mean error worsens by more than 5 points.
+* 🧪 **Unit tests:**
+
+```bash
 pip install openpyxl
 python -m unittest tests.test_validate_estimate -v
 ```
+
+---
+
+## 🤝 Contributing
+
+1. 📖 Read [`CHANGELOG.md`](CHANGELOG.md) first (owners per area).
+2. 💡 **Propose, don't push:** name the file, section, text and evidence.
+3. 🎯 Sizing changes → re-run the golden set (Mode T).
+4. 🗒️ Add one line to the log: version, date, author, files, summary, eval delta.
+5. 🔢 Versioning: **major** = archetype / Sheet layout / schema · **minor** = pack rows, clauses, benchmarks · **patch** = wording.
+6. ☁️ Edit the **Unity Catalog skill** (source of truth), then export to this repo.
+
+---
+
+## 🏷️ Versions
+
+| Version | Highlights |
+|---|---|
+| **3.1.0** *(this repo)* | Quantified-details table, workspace / UC readiness check, FOUND pack |
+| 3.0.0 | Lean orchestrator + modules, stdlib validator, strawman + Top-5 triage, Good/Better/Best scenarios |
+| 2.x | Files only (no Google Docs), renderers, benchmarks, clause library, India rate card |
+
+> ⚠️ **The UC skill is ahead of this repo (3.2.1).** Not yet exported: **A6 Programme advisory / design authority** archetype, `MATH-FLOOR` check, scale-matched benchmarks, volume tiers and duration rows, the partner-led advisory style guide, and an offline python-docx install. Re-export to sync.
+
+---
+
+## ❓ FAQ
+
+* **Where do my files appear?** In Genie One they appear as downloads in the chat (Files). Nothing is written to Google Docs or Sheets.
+* **Can I edit the numbers?** Yes. Edit the `.xlsx` and re-upload it (or share a Drive link). It's the system of record for the SOW.
+* **Is the internal appendix safe to send?** No. Remove the internal estimation-basis section and never share `benchmarks/mapping-internal.md`.
+* **Non-India engagement?** Hours work as usual; rates show `[regional rate card needed]`.
+
+> ℹ️ The YAML front matter in `SKILL.md` was rebuilt from the UC skill description (the skill API returns the body only). All other files are verbatim copies.
