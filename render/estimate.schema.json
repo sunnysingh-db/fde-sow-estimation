@@ -2,78 +2,587 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fde-sow-estimation estimate.json (v3 — backward compatible with v2: every new field is optional)",
   "type": "object",
-  "required": ["meta", "rows"],
+  "required": [
+    "meta",
+    "rows"
+  ],
   "properties": {
     "meta": {
       "type": "object",
-      "required": ["customer", "use_case", "version"],
+      "required": [
+        "customer",
+        "use_case",
+        "version"
+      ],
       "properties": {
-        "customer": {"type": "string"},
-        "use_case": {"type": "string"},
-        "version": {"type": "integer"},
-        "archetype": {"enum": ["A1", "A2", "A3", "A4", "A5"]},
-        "packs": {"type": "array", "items": {"type": "string"}, "description": "Domain pack codes, e.g. GENIE, AGENT, MLOPS, DE, MIG"},
-        "region": {"type": "string", "description": "india → India rate card; anything else → [regional rate card needed]"},
-        "fde_count": {"type": "number", "default": 1},
-        "pace_hpw": {"type": "number", "description": "FDE hours per week per FDE (capped at 40)"},
-        "delivery": {"enum": ["remote", "onsite", "hybrid"]},
-        "funding": {"type": "string"},
-        "partner": {"type": "string"},
-        "doc_file": {"type": "string", "description": "Scoping .docx file name referenced from the workbook"},
-        "mode": {"enum": ["A", "D", "E", "F", "T"], "description": "Validator mode; F downgrades sizing rules to WARNING"},
-        "migration": {"type": "boolean"},
-        "migration_sources": {"type": "array", "items": {"type": "string"}, "description": "e.g. Amazon Redshift, Teradata — checked against coverage.md"},
-        "beta_contingency_hours": {"type": "number", "description": "Migration Beta contingency folded into the single Buffer row"},
-        "calibration_override_reason": {"type": "string", "description": "Why the total sits outside ±30% of the benchmark median"},
-        "customer_group": {"type": "array", "items": {"type": "string"}, "description": "Group entities of the current customer (not leaks)"},
-        "platform_ready": {"type": "object", "description": "SKILL.md 5.5 readiness check; false -> FOUND rows required",
-                           "properties": {"workspace": {"enum": [true, false, "customer-owned", "unknown"]},
-                                          "unity_catalog": {"enum": [true, false, "customer-owned", "unknown"]},
-                                          "hms_legacy": {"type": "boolean"}}},
-        "leak_allowlist": {"type": "array", "items": {"type": "string"}}
+        "customer": {
+          "type": "string"
+        },
+        "use_case": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "archetype": {
+          "enum": [
+            "A1",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6"
+          ]
+        },
+        "duration_weeks": {
+          "type": "integer",
+          "description": "v3.2: stated programme duration in weeks (drives MATH-FLOOR and benchmark scale matching); defaults to the Gantt span"
+        },
+        "floor_override_reason": {
+          "type": "string",
+          "description": "v3.2: why FDE hours sit below weeks x 15 h/week on a multi-month advisory programme"
+        },
+        "waves": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "v3.2: named delivery waves (technology / business line / site groups), each with its own WAVE row"
+        },
+        "packs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Domain pack codes, e.g. GENIE, AGENT, MLOPS, DE, MIG"
+        },
+        "region": {
+          "type": "string",
+          "description": "india → India rate card; anything else → [regional rate card needed]"
+        },
+        "fde_count": {
+          "type": "number",
+          "default": 1
+        },
+        "pace_hpw": {
+          "type": "number",
+          "description": "FDE hours per week per FDE (capped at 40)"
+        },
+        "delivery": {
+          "enum": [
+            "remote",
+            "onsite",
+            "hybrid"
+          ]
+        },
+        "funding": {
+          "type": "string"
+        },
+        "partner": {
+          "type": "string"
+        },
+        "doc_file": {
+          "type": "string",
+          "description": "Scoping .docx file name referenced from the workbook"
+        },
+        "mode": {
+          "enum": [
+            "A",
+            "D",
+            "E",
+            "F",
+            "T"
+          ],
+          "description": "Validator mode; F downgrades sizing rules to WARNING"
+        },
+        "migration": {
+          "type": "boolean"
+        },
+        "migration_sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "e.g. Amazon Redshift, Teradata — checked against coverage.md"
+        },
+        "beta_contingency_hours": {
+          "type": "number",
+          "description": "Migration Beta contingency folded into the single Buffer row"
+        },
+        "calibration_override_reason": {
+          "type": "string",
+          "description": "Why the total sits outside ±30% of the benchmark median"
+        },
+        "customer_group": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Group entities of the current customer (not leaks)"
+        },
+        "platform_ready": {
+          "type": "object",
+          "description": "SKILL.md 5.5 readiness check; false -> FOUND rows required",
+          "properties": {
+            "workspace": {
+              "enum": [
+                true,
+                false,
+                "customer-owned",
+                "unknown"
+              ]
+            },
+            "unity_catalog": {
+              "enum": [
+                true,
+                false,
+                "customer-owned",
+                "unknown"
+              ]
+            },
+            "hms_legacy": {
+              "type": "boolean"
+            }
+          }
+        },
+        "leak_allowlist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "revision": {
+          "type": "integer",
+          "description": "v3.7 sizing-review revision (increments on every change)"
+        },
+        "salesforce_project_id": {
+          "type": "string",
+          "description": "v3.7 links estimate to actuals"
+        },
+        "calibrated": {
+          "type": "boolean",
+          "description": "v3.7 true only when empirical intervals exist (EST-EVID)"
+        },
+        "independent_range": {
+          "type": "object",
+          "description": "v3.7 user's own expectation captured before the card",
+          "properties": {
+            "low": {
+              "type": "number"
+            },
+            "high": {
+              "type": "number"
+            },
+            "source": {
+              "type": "string"
+            }
+          }
+        }
       }
     },
     "rows": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["workstream", "phase", "activity", "sub_activities", "deliverable", "effort", "resource", "trace", "weeks"],
+        "required": [
+          "workstream",
+          "phase",
+          "activity",
+          "sub_activities",
+          "deliverable",
+          "effort",
+          "resource",
+          "trace",
+          "weeks"
+        ],
         "properties": {
-          "workstream": {"type": "string"}, "phase": {"type": "string"}, "activity": {"type": "string"},
-          "sub_activities": {"type": "string"}, "deliverable": {"type": "string"},
-          "effort": {"enum": ["Advisory", "Hands-on", "Conditional", "Buffer"]},
-          "resource": {"enum": ["FDE", "PM"]},
-          "ownership": {"type": "string", "default": "Databricks"},
-          "trace": {"type": "string", "description": "R<n> or rule ID(s); empty only for Buffer"},
-          "weeks": {"type": "array", "items": {"type": "number", "minimum": 0}},
-          "scenarios": {"type": "array", "items": {"enum": ["A", "B", "C"]}, "description": "Scenarios containing this row; omitted = all"}
+          "workstream": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "activity": {
+            "type": "string"
+          },
+          "sub_activities": {
+            "type": "string"
+          },
+          "deliverable": {
+            "type": "string"
+          },
+          "effort": {
+            "enum": [
+              "Advisory",
+              "Hands-on",
+              "Conditional",
+              "Buffer"
+            ]
+          },
+          "resource": {
+            "enum": [
+              "FDE",
+              "PM"
+            ]
+          },
+          "ownership": {
+            "type": "string",
+            "default": "Databricks"
+          },
+          "trace": {
+            "type": "string",
+            "description": "R<n> or rule ID(s); empty only for Buffer"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "A",
+                "B",
+                "C"
+              ]
+            },
+            "description": "Scenarios containing this row; omitted = all"
+          },
+          "sizing": {
+            "description": "v3.5 optional sizing provenance: basis (hands-on|advisory), factor (advisory factor applied), tier (volume-tiers.yaml key), count",
+            "type": "object",
+            "properties": {
+              "basis": {
+                "enum": [
+                  "hands-on",
+                  "advisory",
+                  "duration",
+                  "benchmark"
+                ]
+              },
+              "factor": {
+                "type": "number"
+              },
+              "tier": {
+                "type": "string"
+              },
+              "count": {
+                "type": "number"
+              }
+            }
+          },
+          "hands_on_by": {
+            "type": "string",
+            "description": "v3.6: who does the hands-on work (Databricks / partner / Customer). Default: Advisory FDE rows -> meta.partner or Customer; others -> Databricks."
+          },
+          "layer": {
+            "description": "v3.7 estimate layer; default Buffer rows = risk, others = technical",
+            "enum": [
+              "technical",
+              "risk",
+              "floor",
+              "negotiated"
+            ]
+          },
+          "capability": {
+            "description": "v3.7 Databricks capability (config/estimation-policy.json capabilities; ';' separates several). DELIV-CAP",
+            "type": "string"
+          },
+          "range": {
+            "description": "v3.7 optional favourable/adverse FDE hours for this row (engineering scenario, not a percentile)",
+            "type": "object",
+            "required": [
+              "low",
+              "high"
+            ],
+            "properties": {
+              "low": {
+                "type": "number"
+              },
+              "high": {
+                "type": "number"
+              }
+            }
+          }
         }
       }
     },
-    "rates": {"type": "object", "properties": {"FDE": {"type": "number"}, "PM": {"type": "number"}}},
-    "objective": {"type": "string"}, "background": {"type": "string"}, "disclaimer": {"type": "string"},
-    "assumptions": {"type": "array", "items": {"type": "string"}},
-    "out_of_scope": {"type": "array", "items": {"type": "string"}},
-    "deliverables": {"type": "array", "items": {"type": "string"}},
-    "volumetric": {"type": "array", "items": {"type": "object", "properties": {"dimension": {"type": "string"}, "volume": {"type": "string"}, "basis": {"type": "string"}}}},
-    "conditional_rows": {"type": "array", "items": {"type": "object", "properties": {"activity": {"type": "string"}, "trigger": {"type": "string"}, "hours": {"type": "number"}}}},
-    "budget": {"type": "number"},
-    "rate_source": {"type": "string"},
-    "prerequisites": {"type": "array", "items": {"type": "string"}},
-    "databricks_provides": {"type": "array", "items": {"type": "string"}},
-    "customer_provides": {"type": "array", "items": {"type": "string"}},
-    "sow": {"type": "object", "properties": {"number": {"type": "string"}, "legal_entity": {"type": "string"}, "service_pattern": {"enum": ["TM", "advisory"]},
-            "detail_hours": {"type": "boolean"}, "duration_text": {"type": "string"}, "fees_sentence": {"type": "string"}, "gantt_visual": {"type": "boolean"}}},
+    "rates": {
+      "type": "object",
+      "properties": {
+        "FDE": {
+          "type": "number"
+        },
+        "PM": {
+          "type": "number"
+        }
+      }
+    },
+    "objective": {
+      "type": "string"
+    },
+    "background": {
+      "type": "string"
+    },
+    "disclaimer": {
+      "type": "string"
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "out_of_scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "deliverables": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "volumetric": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dimension": {
+            "type": "string"
+          },
+          "volume": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "conditional_rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "activity": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "number"
+          },
+          "deliverable": {
+            "type": "string"
+          },
+          "trace": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "budget": {
+      "type": "number"
+    },
+    "rate_source": {
+      "type": "string"
+    },
+    "prerequisites": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "databricks_provides": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "customer_provides": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sow": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "string"
+        },
+        "legal_entity": {
+          "type": "string"
+        },
+        "service_pattern": {
+          "enum": [
+            "TM",
+            "advisory"
+          ]
+        },
+        "detail_hours": {
+          "type": "boolean"
+        },
+        "duration_text": {
+          "type": "string"
+        },
+        "fees_sentence": {
+          "type": "string"
+        },
+        "gantt_visual": {
+          "type": "boolean"
+        }
+      }
+    },
     "scenarios": {
       "type": "array",
       "description": "Optional Good/Better/Best. B = the main estimate (drives the workbook). Hours derive from rows tagged with the scenario (+15% buffer + Beta contingency).",
       "items": {
         "type": "object",
-        "required": ["name", "label"],
+        "required": [
+          "name",
+          "label"
+        ],
         "properties": {
-          "name": {"enum": ["A", "B", "C"]}, "label": {"type": "string"}, "scope_summary": {"type": "string"},
-          "fde_hours": {"type": "number"}, "pm_hours": {"type": "number"}, "weeks": {"type": "number"},
-          "estimated_cost": {"type": "number"}, "key_tradeoffs": {"type": "string"}
+          "name": {
+            "enum": [
+              "A",
+              "B",
+              "C"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "scope_summary": {
+            "type": "string"
+          },
+          "fde_hours": {
+            "type": "number"
+          },
+          "pm_hours": {
+            "type": "number"
+          },
+          "weeks": {
+            "type": "number"
+          },
+          "estimated_cost": {
+            "type": "number"
+          },
+          "key_tradeoffs": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "scope": {
+      "description": "v3.5 scope model (render/scope.schema.json); optional, checked by validate_scope.py",
+      "type": "object"
+    },
+    "layers": {
+      "description": "v3.7 optional declared layer totals {technical|risk|floor|negotiated: {FDE, PM}}; must reconcile with rows (EST-LAYER)",
+      "type": "object"
+    },
+    "overrides": {
+      "description": "v3.7 non-rule adjustments (EST-OVR)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "target",
+          "before",
+          "after",
+          "reason_code",
+          "rationale"
+        ],
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "before": {
+            "type": "number"
+          },
+          "after": {
+            "type": "number"
+          },
+          "reason_code": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "reviewed_by": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "key_assumptions": {
+      "description": "v3.7 material sizing assumptions (EST-ASSUME)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "unconfirmed",
+              "rejected"
+            ]
+          },
+          "if_false": {
+            "type": "string"
+          },
+          "hours_impact": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "approval": {
+      "description": "v3.7 sizing-review approval written by review_card.py --approve (EST-GATE)",
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer"
+        },
+        "approved_by": {
+          "type": "string"
+        },
+        "approved_at": {
+          "type": "string"
+        },
+        "snapshot_sha256": {
+          "type": "string"
         }
       }
     }

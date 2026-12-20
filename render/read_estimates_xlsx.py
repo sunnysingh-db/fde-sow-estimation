@@ -100,6 +100,7 @@ def read(path, values=None):
             "resource": _txt(es.cell(r, col["Resource"]).value),
             "ownership": _txt(es.cell(r, col.get("Ownership", 0)).value) if col.get("Ownership") else "Databricks",
             "trace": _txt(es.cell(r, col["Trace"]).value) if col.get("Trace") else "",
+            **({"hands_on_by": _txt(es.cell(r, col["Hands-on by"]).value)} if col.get("Hands-on by") and _txt(es.cell(r, col["Hands-on by"]).value) else {}),
             "weeks": weeks})
         r += 1
     tags = {a: s for a, s in (m.pop("row_tags", None) or [])}  # scenario tags saved in _meta, matched by activity
@@ -144,6 +145,7 @@ def read(path, values=None):
             except ValueError:
                 pass
         if rates: m["rates"] = rates
+    m.pop("layout_version", None)  # 3.6 marker; 3.5 workbooks have none (both layouts are read by header name)
     m.setdefault("meta", {})
     if not m.get("deliverables"):
         m["deliverables"] = [x["deliverable"] for x in rows if x["deliverable"] and x["effort"] != "Buffer" and x["resource"] == "FDE"]

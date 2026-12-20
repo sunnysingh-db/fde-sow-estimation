@@ -32,3 +32,17 @@ defaults:
   scope_mode: ask                       # exhaustive | fit-to-ask
   currency: USD
   success_credit_usd: 1
+
+assets:
+  # Shared, read-only locations for offline installs. Override per team or workspace; the skill reads these
+  # paths, never personal ones. For company-wide use, host them in a shared catalog volume readable by all users.
+  python_docx_wheel: /Volumes/sunny_uc/skills/assets/wheels/python_docx-1.2.0-py3-none-any.whl
+  render_bundle: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-latest.zip
+
+feedback:
+  # v3.7 (modules/feedback-loop.md). Shared Unity Catalog tables for the estimate ledger and close-outs.
+  # Shared default chosen by the skill owner (2026-12-20). Teams may override with their own catalog; users need
+  # SELECT + MODIFY on these tables (granted to account users). Set to ask to only print the records.
+  ledger_table: sunny_uc.skills.estimate_ledger
+  actuals_table: sunny_uc.skills.engagement_actuals
+  policy: config/estimation-policy.json

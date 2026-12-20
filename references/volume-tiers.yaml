@@ -1,0 +1,187 @@
+# Machine-readable copy of references/hour-heuristics.md §1b (volume tiers) and §1c (duration rows).
+# Read by render/validate_scope.py (SCOPE-TIER, SCOPE-DUR, SCOPE-WAVE). Keep in sync with hour-heuristics.md:
+# change both in the same CHANGELOG entry (CHANGELOG rule 2: golden-set re-run).
+# Formula: hours = base + per_block * ceil(max(0, count - base_covers) / block). null = not tiered in that column.
+# v3.5.0 (2026-12-20): transcribed 1:1 from hour-heuristics.md v3.2; where §1b gives a range the LOWER bound is
+# used, so the validator checks a minimum (80% tolerance), never a target.
+
+tiers:
+- key: cdc_tables
+  row: CDC / ERP source tables
+  traces: [DE-INGEST]
+  unit: tables
+  base_covers: 25
+  block: 50
+  handson_base: 24
+  handson_per_block: 12
+  advisory_base: 10
+  advisory_per_block: 5
+- key: field_rules
+  row: Referential / field rule catalogue
+  traces: [DE-DQ, DE-RULES]
+  unit: rules
+  base_covers: 25
+  block: 50
+  handson_base: 8
+  handson_per_block: 6
+  advisory_base: 4
+  advisory_per_block: 2
+- key: streaming_feeds
+  row: Streaming feeds
+  traces: [DE-INGEST, DE-STREAM]
+  unit: streams
+  base_covers: 3
+  block: 5
+  handson_base: 16
+  handson_per_block: 8
+  advisory_base: 8
+  advisory_per_block: 4
+- key: telemetry_layouts
+  row: Telemetry formats / OEM layouts (canonical model)
+  traces: [DE-MODEL]
+  unit: layouts
+  base_covers: 1
+  block: 1
+  handson_base: 16
+  handson_per_block: 8
+  advisory_base: 8
+  advisory_per_block: 4
+- key: control_tables
+  row: Metadata framework control tables
+  traces: [DE-PIPE]
+  unit: tables
+  base_covers: 10
+  block: 20
+  handson_base: 24
+  handson_per_block: 8
+  advisory_base: 12
+  advisory_per_block: 4
+- key: dq_rule_types
+  row: DQ rule types / rules
+  traces: [DE-DQ]
+  unit: rule types
+  base_covers: 5
+  block: 3
+  handson_base: 16
+  handson_per_block: 4
+  advisory_base: 8
+  advisory_per_block: 2
+- key: gold_products
+  row: Gold data products (certification)
+  traces: [DE-GOLD]
+  unit: products
+  base_covers: 10
+  block: 25
+  handson_base: 16
+  handson_per_block: 8
+  advisory_base: 8
+  advisory_per_block: 4
+- key: metric_views
+  row: Metric views
+  traces: [GENIE-MV]
+  unit: views
+  base_covers: 5
+  block: 10
+  handson_base: 16
+  handson_per_block: 8
+  advisory_base: 8
+  advisory_per_block: 4
+- key: reports
+  row: Reports / dashboards to rationalise or parity-test
+  traces: [DE-BI, MIG-BI]
+  unit: reports
+  base_covers: 20
+  block: 50
+  handson_base: 12
+  handson_per_block: 6
+  advisory_base: 6
+  advisory_per_block: 3
+- key: legacy_jobs
+  row: Legacy functions / scripts / jobs
+  traces: [MIG-JOBS]
+  unit: jobs
+  base_covers: 10
+  block: 20
+  handson_base: 12
+  handson_per_block: 6
+  advisory_base: 6
+  advisory_per_block: 3
+- key: warehouse_objects
+  row: Warehouse objects to migrate (pattern guide breadth; hands-on per migration/)
+  traces: [MIG-CODE]
+  unit: objects
+  base_covers: 10
+  block: 50
+  handson_base: null
+  handson_per_block: null
+  advisory_base: 10
+  advisory_per_block: 4
+- key: outbound_exports
+  row: Outbound exports / files
+  traces: [DE-EXPORT]
+  unit: exports
+  base_covers: 3
+  block: 5
+  handson_base: 8
+  handson_per_block: 4
+  advisory_base: 4
+  advisory_per_block: 2
+- key: history_layouts
+  row: History backfill per layout (add +4 h per 10 TB by hand)
+  traces: [DE-VAL-HIST, MIG-VAL-HIST]
+  unit: layouts
+  base_covers: 1
+  block: 1
+  handson_base: 14
+  handson_per_block: 6
+  advisory_base: 6
+  advisory_per_block: 3
+- key: ml_families
+  row: ML model families (next family on the curve; 85 percent of 24 used as minimum)
+  traces: [MLOPS-TRAIN]
+  unit: families
+  base_covers: 1
+  block: 1
+  handson_base: 24
+  handson_per_block: 20
+  advisory_base: 12
+  advisory_per_block: 12
+- key: genie_agents
+  row: Genie agents (8-12 h per extra agent; lower bound used)
+  traces: [GENIE-AGENT]
+  unit: agents
+  base_covers: 1
+  block: 1
+  handson_base: 16
+  handson_per_block: 8
+  advisory_base: 8
+  advisory_per_block: 4
+- key: gateway_providers
+  row: AI Gateway providers
+  traces: [AGENT-GW]
+  unit: providers
+  base_covers: 1
+  block: 1
+  handson_base: 10
+  handson_per_block: 4
+  advisory_base: 6
+  advisory_per_block: 2
+- key: mcp_tools
+  row: MCP tools
+  traces: [AGENT-TOOLS]
+  unit: tools
+  base_covers: 2
+  block: 2
+  handson_base: 6
+  handson_per_block: 3
+  advisory_base: 6
+  advisory_per_block: 2
+
+duration:
+  da_hpw: 3
+  da_hpw_single_workstream: 2
+  gate_hours: 6
+  golive_hours: 12
+  hypercare_hours: 16
+  pm_hpw_three_parties: 4
+  min_weeks: 12

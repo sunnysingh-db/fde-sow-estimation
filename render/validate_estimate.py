@@ -2,12 +2,15 @@
 
 Usage:
   python validate_estimate.py <estimate.json> [--scoping-md PATH] [--sow-md PATH] [--skill-dir DIR]
-                              [--mode A|D|E|F|T] [--strict]
+                              [--mode A|D|E|F|T] [--strict] [--scope scope.json]
   --skill-dir: skill root (default: parent of this file). Used to read benchmarks/*.yaml,
                benchmarks/mapping-internal.md, clauses/assumptions.md, migration/reference/coverage.md.
                Copy those files next to render/ with the same layout (render/README.md).
   --mode F:    workbook is the system of record -> sizing rules are downgraded to WARNING
                (guardrails stay ERROR).  --strict: WARNINGs count as failures.
+  --scope:     v3.5 scope model (default estimate.json["scope"]); SCOPE-* rules live in validate_scope.py.
+  v3.7:      EST-LAYER, EST-OVR, EST-GATE (ERROR on contradiction), EST-ASSUME, EST-EVID, EST-SAFE, DELIV-CAP,
+             DELIV-EXIT (WARNING, pilot), EST-TIER-EDGE (INFO); thresholds in config/estimation-policy.json.
 Exit 0 when no ERROR (and no WARNING with --strict), else 1.
 Stdlib only. Can also be imported: run(model, md_texts=None, skill_dir=None, mode=None) -> list of findings
 (severity ERROR | WARNING | INFO, rule_id, location, message, fix_hint).
@@ -23,7 +26,9 @@ MIG_REQUIRED = ["MIG-INV", "MIG-GM", "MIG-CODE", "MIG-JOBS", "MIG-VAL-HIST", "MI
 AI_FAMILIES = {"MLOPS": "ML", "GENIE": "Genie", "AGENT": "GenAI"}
 VAGUE = {"review", "reviews", "guidance", "support", "advisory", "best practices", "best practice", "recommendations",
          "documentation", "consulting", "assistance", "help"}
-SIZING_RULES = {"MATH-BUF", "MATH-WEEKS", "CAL-BENCH", "CLAUSE-ASM", "CLAUSE-OOS", "STRUCT-DELIV", "SCEN-SUM", "STRUCT-FOUND"}
+SIZING_RULES = {"MATH-BUF", "MATH-WEEKS", "MATH-FLOOR", "CAL-BENCH", "CLAUSE-ASM", "CLAUSE-OOS", "STRUCT-DELIV", "SCEN-SUM", "STRUCT-FOUND"}
+FLOOR_HPW = 15.0          # minimum sustained FDE h/week for multi-month advisory programmes (MATH-FLOOR)
+FLOOR_MIN_WEEKS = 12      # MATH-FLOOR applies from this programme length (weeks)
 
 
 def _lines(p):
@@ -188,7 +193,7 @@ def check_guards(m, md_texts, names):
             if nl in o or o in nl:
                 return True
             a, b = nl.split(), o.split()
-            if len(a) >= 2 and len(b) >= 2 and a[:2] == b[:2]:   # same group, e.g. "Aditya Birla ..."
+            if len(a) >= 2 and len(b) >= 2 and a[:2] == b[:2]:   # same group: first two words match, e.g. "Contoso Group ..."
                 return True
         return False
     blocked = [n for n in names if not is_own(n)]
@@ -281,6 +286,38 @@ def _sizes(m, rows=None):
     return sized, buf, pm
 
 
+def _scale(m):
+    """(number of FDE delivery workstreams, programme weeks). Weeks = meta.duration_weeks if set, else the Gantt span."""
+    rows = m.get("rows", [])
+    ws = {r.get("workstream", "") for r in rows if r.get("resource") == "FDE" and r.get("effort") not in ("Buffer", "Conditional")}
+    n = len(rows[0].get("weeks", [])) if rows else 0
+    span = max((k + 1 for k in range(n) if any((r["weeks"][k] or 0) for r in rows)), default=0)
+    weeks = m.get("meta", {}).get("duration_weeks") or span
+    return len(ws), weeks
+
+
+def check_duration_floor(m):
+    """MATH-FLOOR (v3.2): a multi-month advisory programme cannot be sized below a sustained design-authority pace.
+    FDE hours (incl. buffer) must be >= weeks x FLOOR_HPW when the programme runs >= FLOOR_MIN_WEEKS weeks.
+    ERROR for A6 (programme advisory); WARNING for A2/A4 advisory. Override with meta.floor_override_reason."""
+    meta = m.get("meta", {})
+    arch = meta.get("archetype", "")
+    if arch not in ("A2", "A4", "A6"):
+        return []
+    sized, buf, _ = _sizes(m)
+    _, weeks = _scale(m)
+    if weeks < FLOOR_MIN_WEEKS:
+        return []
+    floor = weeks * FLOOR_HPW * float(meta.get("fde_count") or 1)
+    if sized + buf >= floor:
+        return []
+    msg = f"{sized + buf:g} FDE h over {weeks} weeks = {(sized + buf) / weeks:.1f} h/week, below the {FLOOR_HPW:g} h/week programme floor ({floor:g} h)"
+    if str(meta.get("floor_override_reason", "")).strip():
+        return [_f("WARNING", "MATH-FLOOR", "rows[*].weeks", msg + f"; override: {meta['floor_override_reason']}", "")]
+    return [_f("ERROR" if arch == "A6" else "WARNING", "MATH-FLOOR", "rows[*].weeks", msg,
+               "Size the A6 design-authority rows from duration (profiles/archetypes.md A6), do not taper below 15 h/week while build waves run, or set meta.floor_override_reason.")]
+
+
 def check_math(m):
     out, rows, meta = [], m.get("rows", []), m.get("meta", {})
     pace = min(float(meta.get("pace_hpw") or 40), 40.0)
@@ -319,7 +356,7 @@ def check_clauses(m, cats):
     out, meta = [], m.get("meta", {})
     arch = meta.get("archetype", "")
     asm, oos = m.get("assumptions", []) or [], m.get("out_of_scope", []) or []
-    need = 15 if arch == "A1" else (30 if arch in ("A2", "A3", "A4") else 0)
+    need = 15 if arch == "A1" else (30 if arch in ("A2", "A3", "A4", "A6") else 0)
     if need and len(asm) < need:
         out.append(_f("ERROR", "CLAUSE-ASM", "assumptions", f"{len(asm)} assumptions; {need} required for {arch}",
                       "Sweep every clauses/assumptions.md §B category."))
@@ -343,10 +380,24 @@ def check_benchmarks(m, bench):
     arch, packs = meta.get("archetype"), set(meta.get("packs", []) or [])
     sized, buf, _ = _sizes(m)
     total = sized + buf
-    comps = [b for b in bench if b.get("archetype") == arch and (not packs or packs & set(b.get("domain") or []))]
+    est_ws, est_weeks = _scale(m)
+
+    def same_scale(b):
+        # v3.2: comparables must be of similar scale, not just the same archetype. A benchmark is excluded when it has
+        # fewer than half the estimate's workstreams, or (when both are known) under half its duration.
+        b_ws = b.get("workstreams") or len(b.get("domain") or []) or 1
+        if est_ws and b_ws * 2 < est_ws:
+            return False
+        if est_weeks and isinstance(b.get("weeks"), (int, float)) and b["weeks"] * 2 < est_weeks:
+            return False
+        return True
+    same = [b for b in bench if b.get("archetype") == arch and (not packs or packs & set(b.get("domain") or []))]
+    comps = [b for b in same if same_scale(b)]
     if len(comps) < 3:
-        return [_f("WARNING", "CAL-BENCH", "benchmarks", f"only {len(comps)} comparable benchmark(s) for {arch} {sorted(packs)}; band not enforced",
-                   "Explain the estimate basis in the Estimation basis appendix.")]
+        dropped = len(same) - len(comps)
+        note = f" ({dropped} same-archetype benchmark(s) excluded as smaller scale: fewer workstreams or shorter duration)" if dropped else ""
+        return [_f("WARNING", "CAL-BENCH", "benchmarks", f"only {len(comps)} comparable benchmark(s) for {arch} {sorted(packs)} at {est_ws} workstreams / {est_weeks} weeks; band not enforced{note}",
+                   "Explain the estimate basis in the Estimation basis appendix; size from volume tiers and the duration floor, not from small comparables.")]
     hrs = sorted(float(b["fde_hours"]) for b in comps)
     med = hrs[len(hrs) // 2] if len(hrs) % 2 else (hrs[len(hrs) // 2 - 1] + hrs[len(hrs) // 2]) / 2
     dev = (total - med) / med if med else 0
@@ -407,13 +458,170 @@ def check_platform_and_volumetrics(m):
         if pr.get("hms_legacy") is True and "FOUND-HMS" not in traces:
             out.append(_f("ERROR", "STRUCT-FOUND", "rows[FOUND-HMS]", "legacy Hive metastore in use but no FOUND-HMS (HMS → UC) row",
                           "Add FOUND-HMS or state the upgrade is customer-owned / out of scope."))
-    if meta.get("archetype") in ("A2", "A3", "A4") and not m.get("volumetric"):
+    if meta.get("archetype") in ("A2", "A3", "A4", "A6") and not m.get("volumetric"):
         out.append(_f("WARNING", "VOL-CONFIRM", "volumetric", "no quantified details recorded",
                       "Fill volumetric from the Quantified-details-to-confirm table (SKILL.md 8.2)."))
     return out
 
 
-def run(m, md_texts=None, skill_dir=None, mode=None):
+def _scope_checks(m, skill_dir, mode, scope=None):
+    """v3.5: scope completeness (render/validate_scope.py, next to this file). Missing module -> SETUP warning."""
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    try:
+        import validate_scope as vs
+    except ImportError:
+        return [_f("WARNING", "SETUP", "render/validate_scope.py", "validate_scope.py not found; SCOPE-* and CAL-QUALITY checks skipped",
+                   "Copy render/validate_scope.py next to validate_estimate.py (render/README.md).")]
+    return vs.run(m, skill_dir=skill_dir, mode=mode, scope=scope, bench=load_benchmarks(skill_dir))
+
+
+# ------------------------------------------------------------------ v3.7 estimation assurance (EST-*, DELIV-*)
+LAYERS = ("technical", "risk", "floor", "negotiated")
+_DEFAULT_POLICY = {"materiality": {"override_abs_hours": 16, "override_rel": 0.10, "assumption_abs_hours": 8},
+                   "override_reason_codes": [], "capabilities": [], "guarantee_words": ["guarantee", "guaranteed", "warrant"]}
+PCTL = re.compile(r"\bP(?:50|80|90)\b|\bpercentile\b|\b\d{2}\s?% confiden", re.I)
+
+
+def load_policy(skill_dir):
+    """config/estimation-policy.json (v3.7); built-in defaults when absent."""
+    p = os.path.join(skill_dir or os.path.dirname(HERE), "config", "estimation-policy.json")
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as fh:
+            pol = json.load(fh)
+        for k, v in _DEFAULT_POLICY.items():
+            pol.setdefault(k, v)
+        return pol
+    return dict(_DEFAULT_POLICY)
+
+
+def snapshot_hash(m):
+    """SHA-256 of the estimate without its approval block (EST-GATE)."""
+    import hashlib
+    body = {k: v for k, v in m.items() if k != "approval"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def row_layer(r):
+    return r.get("layer") or ("risk" if r.get("effort") == "Buffer" else "technical")
+
+
+def derive_layers(m):
+    """Hours per layer and role from rows (Conditional rows excluded; they sit outside the total)."""
+    out = {l: {"FDE": 0.0, "PM": 0.0} for l in LAYERS}
+    for r in m.get("rows", []):
+        if r.get("effort") == "Conditional":
+            continue
+        out.setdefault(row_layer(r), {"FDE": 0.0, "PM": 0.0})
+        out[row_layer(r)][r.get("resource", "FDE")] = out[row_layer(r)].get(r.get("resource", "FDE"), 0.0) + float(sum((x or 0) for x in r.get("weeks", [])))
+    return out
+
+
+def check_assurance(m, policy=None, skill_dir=None):
+    pol = policy or load_policy(skill_dir)
+    mat = pol.get("materiality", {})
+    out, rows, meta = [], m.get("rows", []), m.get("meta", {})
+    der = derive_layers(m)
+    # EST-LAYER: declared layers must reconcile with rows; layers never merged
+    for i, r in enumerate(rows, 1):
+        lay = r.get("layer")
+        if lay and lay not in LAYERS:
+            out.append(_f("ERROR", "EST-LAYER", f"rows[{i}].layer", f"unknown layer '{lay}'", "Use technical | risk | floor | negotiated."))
+        if lay == "risk" and r.get("effort") != "Buffer":
+            out.append(_f("WARNING", "EST-LAYER", f"rows[{i}]", "risk-layer row is not a Buffer row", "Risk allowance belongs on Buffer rows only."))
+        if lay in ("floor", "negotiated") and not str(r.get("sub_activities", "")).strip():
+            out.append(_f("WARNING", "EST-LAYER", f"rows[{i}]", f"{lay} uplift row has no rationale", "State the commercial rule or negotiation in Sub-activities."))
+    for lay, roles in (m.get("layers") or {}).items():
+        if lay not in LAYERS or not isinstance(roles, dict):
+            continue
+        for role, v in roles.items():
+            if role in ("FDE", "PM") and abs(float(v) - der.get(lay, {}).get(role, 0.0)) > 0.5:
+                out.append(_f("ERROR", "EST-LAYER", f"layers.{lay}.{role}", f"declared {v} h but rows give {der[lay][role]:g} h",
+                              "Derive layers from rows[].layer (review_card.py); never edit the totals by hand."))
+    # EST-OVR: every non-rule adjustment has provenance
+    codes = set(pol.get("override_reason_codes") or [])
+    for i, o in enumerate(m.get("overrides") or [], 1):
+        miss = [k for k in ("target", "before", "after", "reason_code", "rationale") if o.get(k) in (None, "")]
+        if miss:
+            out.append(_f("ERROR", "EST-OVR", f"overrides[{i}]", f"missing {', '.join(miss)}", "Record target, before, after, reason_code and rationale."))
+            continue
+        if codes and o["reason_code"] not in codes:
+            out.append(_f("ERROR", "EST-OVR", f"overrides[{i}].reason_code", f"'{o['reason_code']}' not in policy", "Use a code from config/estimation-policy.json."))
+        try:
+            d = abs(float(o["after"]) - float(o["before"]))
+            if (d >= mat.get("override_abs_hours", 16) or d >= mat.get("override_rel", 0.1) * max(1.0, abs(float(o["before"])))) and not o.get("reviewed_by"):
+                out.append(_f("WARNING", "EST-OVR", f"overrides[{i}]", f"material override {o['before']} -> {o['after']} h on {o['target']} not peer-reviewed",
+                              "Show it in the sizing review card and record reviewed_by."))
+        except (TypeError, ValueError):
+            pass
+    # EST-GATE: renders come from the approved snapshot only
+    ap = m.get("approval")
+    if ap:
+        if ap.get("snapshot_sha256") and ap["snapshot_sha256"] != snapshot_hash(m):
+            out.append(_f("ERROR", "EST-GATE", "approval", "estimate changed after approval (hash mismatch)",
+                          "Re-run the sizing review (review_card.py --prev) and approve the new revision."))
+        if ap.get("revision") is not None and meta.get("revision") is not None and ap["revision"] != meta["revision"]:
+            out.append(_f("ERROR", "EST-GATE", "approval.revision", f"approved revision {ap['revision']} != meta.revision {meta['revision']}", "Approve the current revision."))
+    else:
+        out.append(_f("INFO", "EST-GATE", "approval", "no sizing-review approval recorded", "SKILL.md §9.1: approve with review_card.py --approve before rendering."))
+    # EST-ASSUME: material assumptions carry owner, status and consequence
+    for i, a in enumerate(m.get("key_assumptions") or [], 1):
+        miss = [k for k in ("owner", "status", "if_false") if not a.get(k)]
+        if miss:
+            out.append(_f("WARNING", "EST-ASSUME", f"key_assumptions[{i}]", f"{a.get('id', i)} missing {', '.join(miss)}", "Name an owner, status and the hours consequence if false."))
+        elif a.get("status") != "confirmed" and float(a.get("hours_impact") or 0) >= mat.get("assumption_abs_hours", 8):
+            out.append(_f("WARNING", "EST-ASSUME", f"key_assumptions[{i}]", f"{a.get('id', i)} unconfirmed, {a.get('hours_impact')} h at stake",
+                          "Confirm before approval, or keep it as a named assumption in the scoping doc."))
+    # EST-EVID / EST-SAFE: no unsupported percentiles or guarantees in customer-facing text
+    cf = " ".join(s for _, s in _strings(_customer_facing(m)))
+    if PCTL.search(cf) and not meta.get("calibrated"):
+        out.append(_f("WARNING", "EST-EVID", "customer-facing text", "percentile / confidence claim without calibration evidence",
+                      "Use favourable / working / adverse scenarios until actuals support P50/P80 (modules/feedback-loop.md)."))
+    gw = [g for g in pol.get("guarantee_words", []) if re.search(r"\b" + re.escape(g) + r"\b", cf, re.I)]
+    if gw:
+        out.append(_f("WARNING", "EST-SAFE", "customer-facing text", f"guarantee language: {', '.join(gw)}",
+                      "Commit to outputs and acceptance; state outcomes as objectives (clauses/deliverables.md)."))
+    # DELIV-CAP / DELIV-EXIT: deliverables map to a capability and a checkable exit
+    caps = set(pol.get("capabilities") or [])
+    nocap, badcap, noexit = [], [], []
+    for i, r in enumerate(rows, 1):
+        if r.get("effort") in ("Buffer", "Conditional"):
+            continue
+        c = r.get("capability")
+        if r.get("resource") == "FDE":
+            if not c:
+                nocap.append(i)
+            elif caps and any(x.strip() not in caps for x in str(c).split(";")):
+                badcap.append(i)
+            if r.get("effort") == "Hands-on" and not re.search(r"\bexit\b|acceptance|accepted", str(r.get("deliverable", "")), re.I):
+                noexit.append(i)
+    if nocap:
+        out.append(_f("WARNING", "DELIV-CAP", f"rows{nocap}", "FDE rows without a Databricks capability tag", "Set rows[].capability from config/estimation-policy.json (Engagement for PM/discovery)."))
+    if badcap:
+        out.append(_f("WARNING", "DELIV-CAP", f"rows{badcap}", "capability not in the controlled list", "Use the names in config/estimation-policy.json; propose additions via CHANGELOG."))
+    if noexit:
+        out.append(_f("WARNING", "DELIV-EXIT", f"rows{noexit}", "hands-on deliverable without an exit / acceptance criterion",
+                      "Add 'exit: <number> <measure> on <sample>, signed by <role>' (modules/sheet-spec.md §18.8)."))
+    # EST-TIER-EDGE: a count on a tier boundary makes the next unit a cliff (shown in the card)
+    try:
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import validate_scope as _vs
+        tiers = {t["key"]: t for t in (_vs.load_tiers(skill_dir or os.path.dirname(HERE)).get("tiers") or [])}
+    except Exception:
+        tiers = {}
+    for i, r in enumerate(rows, 1):
+        sz = r.get("sizing") or {}
+        t = tiers.get(sz.get("tier"))
+        if t and sz.get("count") is not None:
+            adv = sz.get("basis") == "advisory"
+            h0, h1 = _vs.tier_hours(t, sz["count"], adv), _vs.tier_hours(t, float(sz["count"]) + 1, adv)
+            if h0 is not None and h1 is not None and h1 > h0:
+                out.append(_f("INFO", "EST-TIER-EDGE", f"rows[{i}].sizing", f"{sz['count']:g} {t.get('unit', 'units')} sits on a tier boundary: +1 unit adds {h1 - h0:g} h",
+                              "Confirm the count with the customer; show it in 'What moves the estimate most'."))
+    return out
+
+def run(m, md_texts=None, skill_dir=None, mode=None, scope=None):
     skill_dir = skill_dir or os.path.dirname(HERE)
     md_texts = md_texts or {}
     mode = (mode or m.get("meta", {}).get("mode") or "A").upper()
@@ -427,10 +635,13 @@ def run(m, md_texts=None, skill_dir=None, mode=None):
     f += check_migration(m, md_texts, load_supported_sources(skill_dir))
     f += check_structure(m)
     f += check_math(m)
+    f += check_duration_floor(m)
     f += check_clauses(m, load_asm_categories(skill_dir))
     f += check_benchmarks(m, load_benchmarks(skill_dir))
     f += check_scenarios(m)
     f += check_platform_and_volumetrics(m)
+    f += _scope_checks(m, skill_dir, mode, scope)
+    f += check_assurance(m, load_policy(skill_dir), skill_dir)
     if mode == "F":
         for x in f:
             if x["rule_id"] in SIZING_RULES and x["severity"] == "ERROR":
@@ -444,6 +655,7 @@ def main(argv):
     ap.add_argument("estimate"); ap.add_argument("--scoping-md"); ap.add_argument("--sow-md")
     ap.add_argument("--skill-dir"); ap.add_argument("--mode"); ap.add_argument("--strict", action="store_true")
     ap.add_argument("--benchmarks-dir", help="(compat) parent of benchmarks/ is used as skill dir")
+    ap.add_argument("--scope", help="scope.json (v3.5; default: estimate.json['scope'])")
     a = ap.parse_args(argv)
     with open(a.estimate, encoding="utf-8") as fh:
         m = json.load(fh)
@@ -453,7 +665,11 @@ def main(argv):
             with open(p, encoding="utf-8") as fh:
                 md[k] = fh.read()
     skill_dir = a.skill_dir or (os.path.dirname(os.path.abspath(a.benchmarks_dir)) if a.benchmarks_dir else None)
-    f = run(m, md, skill_dir, a.mode)
+    sc = None
+    if a.scope:
+        with open(a.scope, encoding="utf-8") as fh:
+            sc = json.load(fh)
+    f = run(m, md, skill_dir, a.mode, sc)
     e = sum(1 for x in f if x["severity"] == "ERROR"); w = sum(1 for x in f if x["severity"] == "WARNING")
     print(f"validate_estimate: {e} ERROR, {w} WARNING, {sum(1 for x in f if x['severity']=='INFO')} INFO")
     for x in f:

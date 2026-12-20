@@ -9,7 +9,7 @@
 | FDE (Principal level) | 1,300 | 162.5 |
 | Project Manager (PM / TPM / Senior PM) | 950 | 118.75 |
 
-- **PM rate = USD 118.75/hour** (confirmed by Aman Bansal, 2026-12-10). Use it for every PM row in the Estimation, Pricing and SOW Fees tables. It replaces the earlier cached rates of USD 75/h (PM/TPM) and USD 87.5/h (Senior PM).
+- **PM rate = USD 118.75/hour** (confirmed by the pricing owner in `CHANGELOG.md`, 2026-12-10). Use it for every PM row in the Estimation, Pricing and SOW Fees tables. It replaces the earlier cached rates of USD 75/h (PM/TPM) and USD 87.5/h (Senior PM).
 - 1 Success Credit = USD 1.
 - **Non-India customers:** keep hours; write `[regional rate card needed]` for rates and cost; tell the user.
 - Allow a Resources-table profile label (e.g. "ML Specialist") while all other text says FDE.

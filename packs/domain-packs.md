@@ -2,6 +2,8 @@
 
 A pack applies when a requirement matches its trigger. For each applicable pack: include its **mandatory rows** (rule ID in the Estimation `Trace` column), size units with its **anatomy**, add its **interview prompts**, and check its **limitations**. Hours: hands-on baseline from `references/hour-heuristics.md`, then the archetype factor (A1/A2 advisory 40–60%). A mandatory row may be dropped only if marked customer-owned with a reason.
 
+**Sizing rule for every pack (v3.2):** rows are a *structure*, not a size. "Minimum advisory rows" (MLOPS, GENIE, AGENT) say which rows must exist; each row's hours still come from its unit count via `references/hour-heuristics.md` §1b (tables, streams, formats, products, views, reports, jobs, models, agents, providers). Repeated waves get their own `*-WAVE` rows. A multi-month programme also gets the §1c duration rows (A6).
+
 ## GENIE — Genie agents, Genie Ontology, semantic layer
 **Trigger:** natural-language analytics, Genie, "ask questions of data", ontology, metric views, Pages/glossary, semantic layer.
 
@@ -72,7 +74,7 @@ A pack applies when a requirement matches its trigger. For each applicable pack:
 
 ## DE — data engineering / lakehouse build
 **Trigger:** ingestion, pipelines, medallion, streaming, Lakeflow, CDC.
-**Mandatory rows:** `DE-SRC` source inventory and tiering; `DE-INGEST` ingestion per source tier; `DE-VAL-HIST` historical backfill validation and `DE-VAL-INCR` incremental-load validation as two separate rows whenever history is backfilled; `DE-PIPE` declarative pipelines with expectations; `DE-ORCH` orchestration; `DE-DQ` data-quality monitoring; `DE-FRESH` freshness SLA and alerts (when real-time); `DE-CICD` CI/CD (A3).
+**Mandatory rows:** `DE-SRC` source inventory and tiering; `DE-INGEST` ingestion per source tier (sized from `hour-heuristics` §1b by tables, streams and formats); `DE-WAVE` one row per technology / business-line / site wave (canonical model per distinct source layout, KPI parity, wave gate) with the decreasing curve across waves (v3.2); `DE-VAL-HIST` historical backfill validation and `DE-VAL-INCR` incremental-load validation as two separate rows whenever history is backfilled; `DE-PIPE` declarative pipelines with expectations; `DE-ORCH` orchestration; `DE-DQ` data-quality monitoring; `DE-FRESH` freshness SLA and alerts (when real-time); `DE-CICD` CI/CD (A3).
 **Limitations:** Lakeflow Connect connector status, Zerobus/streaming preview, region availability.
 
 ## FOUND — platform foundation (workspace and Unity Catalog setup)

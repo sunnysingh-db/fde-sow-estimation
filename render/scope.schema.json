@@ -1,0 +1,248 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "fde-sow-estimation scope model (v3.5.0)",
+  "description": "Canonical scope state: requirements, sizing drivers, waves. Saved as <Customer>_<Use_case>_scope_v<N>.json next to the workbook and embedded as estimate.json.scope. Read by render/validate_scope.py. See modules/scope-model.md.",
+  "type": "object",
+  "required": [
+    "version",
+    "requirements"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer"
+    },
+    "skill_version": {
+      "type": "string"
+    },
+    "duration_weeks": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Stated programme duration (input, rule 30c)."
+    },
+    "delivery_model": {
+      "enum": [
+        "hands-on",
+        "advisory",
+        "partner-led",
+        "mixed"
+      ]
+    },
+    "tier_override_reason": {
+      "type": "string"
+    },
+    "duration_override_reason": {
+      "type": "string"
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "class"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^R\\d+$"
+          },
+          "text": {
+            "type": "string"
+          },
+          "class": {
+            "enum": [
+              "Core",
+              "Guidance",
+              "Customer-owned",
+              "Partner-owned",
+              "Optional"
+            ]
+          },
+          "owner": {
+            "enum": [
+              "Databricks",
+              "Partner",
+              "Customer",
+              "Shared"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Trace IDs of the rows that deliver it."
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Customer vocabulary"
+          },
+          "tier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Key in references/volume-tiers.yaml"
+          },
+          "count": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "Evidenced",
+              "Inferred",
+              "Assumed",
+              "Conflict"
+            ]
+          },
+          "basis": {
+            "enum": [
+              "hands-on",
+              "advisory"
+            ]
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string"
+          },
+          "hour_impact": {
+            "type": "string"
+          },
+          "override_reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "waves": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "trace": {
+            "type": "string",
+            "description": "Row trace, e.g. DE-WAVE-2"
+          },
+          "go_live_week": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "default_used": {
+            "type": "boolean"
+          },
+          "swing_hours": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "premortem": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "assumption",
+              "conditional-row",
+              "triage-question",
+              "re-size",
+              "accepted"
+            ]
+          },
+          "ref": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "challenge": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "workstream": {
+            "type": "string"
+          },
+          "primary_hours": {
+            "type": "number"
+          },
+          "challenge_basis": {
+            "type": "string"
+          },
+          "challenge_hours": {
+            "type": "number"
+          },
+          "resolution": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

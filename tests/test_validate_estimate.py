@@ -20,6 +20,13 @@ def run(m, **kw):
     return ve.run(m, skill_dir=ROOT, **kw)
 
 
+# Leak tests use a fictional blocklist so no real customer name is hard-coded in tests; the real list is data
+# (benchmarks/mapping-internal.md), checked separately by test_mapping_names_load.
+FICTIONAL_NAMES = {"Northwind Traders", "Contoso Group Insurance", "Fabrikam"}
+_real_loader = ve.load_customer_names
+ve.load_customer_names = lambda skill_dir: set(FICTIONAL_NAMES)
+
+
 class TestValidator(unittest.TestCase):
     def setUp(self):
         self.m = copy.deepcopy(EXAMPLE)
@@ -36,16 +43,16 @@ class TestValidator(unittest.TestCase):
         self.assertIn("GUARD-TERM", ids(run(self.m)))
 
     def test_customer_leak(self):
-        self.m["background"] = "Same pattern as Swiggy."
+        self.m["background"] = "Same pattern as Northwind Traders."
         self.assertIn("GUARD-LEAK", ids(run(self.m)))
 
     def test_own_group_not_leak(self):
-        self.m["meta"]["customer"] = "Aditya Birla Capital"
-        self.m["background"] = "Aditya Birla Capital and Aditya Birla Sun Life AMC share a group platform."
+        self.m["meta"]["customer"] = "Contoso Group Capital"
+        self.m["background"] = "Contoso Group Capital and Contoso Group Insurance share a group platform."
         self.assertNotIn("GUARD-LEAK", ids(run(self.m)))
 
     def test_markdown_leak(self):
-        self.assertIn("GUARD-LEAK", ids(run(self.m, md_texts={"scoping_md": "Reference: Freshworks agent."})))
+        self.assertIn("GUARD-LEAK", ids(run(self.m, md_texts={"scoping_md": "Reference: Northwind Traders agent."})))
 
     def _mig(self):
         rows = self.m["rows"]
@@ -108,7 +115,7 @@ class TestValidator(unittest.TestCase):
 
     def test_benchmark_outlier(self):
         saved = ve.load_benchmarks
-        ve.load_benchmarks = lambda d: [{"id": "ENG-9%d" % i, "archetype": "A3", "domain": ["GENIE"], "fde_hours": 100} for i in range(3)]
+        ve.load_benchmarks = lambda d: [{"id": "ENG-9%d" % i, "archetype": "A3", "domain": ["GENIE"], "workstreams": 4, "weeks": 6, "fde_hours": 100} for i in range(3)]
         try:
             self.assertIn("CAL-BENCH", ids(run(self.m)))
             self.m["meta"]["calibration_override_reason"] = "3 environments, hands-on"
@@ -117,6 +124,53 @@ class TestValidator(unittest.TestCase):
             self.assertIn("CAL-BENCH", ids(f, "WARNING"))
         finally:
             ve.load_benchmarks = saved
+
+    def test_benchmark_smaller_scale_excluded(self):
+        # v3.2: same-archetype benchmarks with fewer than half the workstreams (or under half the weeks) are not comparables
+        saved = ve.load_benchmarks
+        ve.load_benchmarks = lambda d: [{"id": "ENG-9%d" % i, "archetype": "A3", "domain": ["GENIE"], "workstreams": 1, "weeks": 2, "fde_hours": 100} for i in range(3)]
+        try:
+            f = run(self.m)
+            self.assertNotIn("CAL-BENCH", ids(f))
+            self.assertTrue(any("excluded as smaller scale" in x["message"] for x in f if x["rule_id"] == "CAL-BENCH"))
+        finally:
+            ve.load_benchmarks = saved
+
+    def _programme(self, hpw):
+        # 20-week A6 programme: every FDE row spread evenly; buffer kept at 15% of sized
+        self.m["meta"]["archetype"] = "A6"
+        self.m["meta"]["pace_hpw"] = 40
+        for r in self.m["rows"]:
+            r["weeks"] = [0] * 20
+        fde_rows = [r for r in self.m["rows"] if r["resource"] == "FDE" and r["effort"] != "Buffer"]
+        per_row = max(1, round(hpw * 20 / 1.15 / len(fde_rows) / 20))
+        for r in fde_rows:
+            r["weeks"] = [per_row] * 20
+        sized = per_row * 20 * len(fde_rows)
+        buf = next(r for r in self.m["rows"] if r["effort"] == "Buffer")
+        b = round(sized * 0.15); buf["weeks"] = [b // 20 + (1 if k < b % 20 else 0) for k in range(20)]
+        for r in self.m["rows"]:
+            if r["resource"] == "PM":
+                r["weeks"] = [2] * 20
+        self.m.pop("scenarios", None)
+        for r in self.m["rows"]:
+            r.pop("scenarios", None)
+
+    def test_duration_floor_a6_error(self):
+        self._programme(hpw=8)
+        self.assertIn("MATH-FLOOR", ids(run(self.m)))
+
+    def test_duration_floor_passes_at_sustained_pace(self):
+        self._programme(hpw=24)
+        f = run(self.m)
+        self.assertNotIn("MATH-FLOOR", ids(f)); self.assertNotIn("MATH-FLOOR", ids(f, "WARNING"))
+
+    def test_duration_floor_override_and_mode_f(self):
+        self._programme(hpw=8)
+        self.assertIn("MATH-FLOOR", ids(run(self.m, mode="F"), "WARNING"))
+        self.m["meta"]["floor_override_reason"] = "Customer funds office hours only"
+        f = run(self.m)
+        self.assertNotIn("MATH-FLOOR", ids(f)); self.assertIn("MATH-FLOOR", ids(f, "WARNING"))
 
     def test_scenario_mismatch(self):
         self.m["scenarios"][0]["fde_hours"] += 40
@@ -182,6 +236,53 @@ class TestRoundTrip(unittest.TestCase):
         b = self._rt(m)
         self._same(m, b)
         self.assertFalse(b.get("scenarios"))
+
+class TestLeakData(unittest.TestCase):
+    def test_mapping_names_load(self):
+        names = _real_loader(ROOT)
+        if not os.path.exists(os.path.join(ROOT, "benchmarks", "mapping-internal.md")):
+            self.skipTest("mapping-internal.md not present (render bundle): leak blocklist not loaded")
+        self.assertTrue(names, "mapping-internal.md present but no customer names parsed")
+
+
+class TestLayout36(unittest.TestCase):
+    """v3.6 workbook: Overview first, Gantt linked to Estimation, Hands-on by column, layout marker; legacy-safe reads."""
+    def _build(self, m):
+        from openpyxl import load_workbook
+        import build_estimates_xlsx as bx
+        x = os.path.join(tempfile.mkdtemp(), "e.xlsx")
+        bx.build(m, x)
+        return x, load_workbook(x)
+
+    def test_tabs_and_marker(self):
+        x, wb = self._build(copy.deepcopy(EXAMPLE))
+        self.assertEqual(wb.sheetnames[:6], ["Overview", "Assumptions & OOS", "Estimation", "Gantt Chart", "Volumetric", "Pricing"])
+        self.assertEqual(json.loads(wb["_meta"].cell(1, 1).value)["layout_version"], "3.6")
+
+    def test_gantt_linked(self):
+        x, wb = self._build(copy.deepcopy(EXAMPLE))
+        v = wb["Gantt Chart"].cell(4, 4).value
+        self.assertTrue(str(v).startswith("=IF(Estimation!"), v)
+
+    def test_rate_single_source(self):
+        x, wb = self._build(copy.deepcopy(EXAMPLE))
+        es = wb["Estimation"]
+        heads = [es.cell(3, c).value for c in range(1, es.max_column + 1)]
+        self.assertNotIn("Totals", heads)
+        self.assertEqual(es.cell(4, heads.index("Rate") + 1).value, "=Pricing!$B$2")
+
+    def test_hands_on_by_default_and_round_trip(self):
+        import read_estimates_xlsx as rx
+        m = copy.deepcopy(EXAMPLE); m["meta"]["partner"] = "Example Partner"
+        m["rows"][0]["hands_on_by"] = "Customer"
+        x, _ = self._build(m)
+        back, _w = rx.read(x)
+        by = [r.get("hands_on_by") for r in back["rows"]]
+        self.assertEqual(by[0], "Customer")
+        adv = [r.get("hands_on_by") for r, o in zip(back["rows"], m["rows"]) if o["effort"] == "Advisory" and o["resource"] == "FDE"]
+        self.assertTrue(adv and all(a == "Example Partner" for a in adv), adv)
+        self.assertEqual(sum(sum(r["weeks"]) for r in back["rows"]), sum(sum(r["weeks"]) for r in m["rows"]))
+        self.assertNotIn("layout_version", back)
 
 
 if __name__ == "__main__":

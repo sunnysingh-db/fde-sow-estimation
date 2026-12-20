@@ -1,3 +1,8 @@
+---
+name: genie-migrate-estimation
+description: "Use whenever an estimate, scope or SOW includes converting legacy code to Databricks (SQL Server, Synapse, Teradata, Oracle, Snowflake, Redshift, BigQuery, Informatica PowerCenter, SSIS, Alteryx, DataStage, BTEQ, dbt, schedulers) to Databricks SQL, PySpark notebooks, Spark Declarative Pipelines or Lakeflow Jobs. Works out which parts Genie Migrate can convert (by source, target and release stage), plans a conservative automation share, and returns conversion, review, unit-test, data-validation and pilot hours per source. It never overcommits on conversion rates and never puts percentages in customer-facing text. Hours only: rates and money belong to the estimation skill / rate card."
+---
+
 # Genie Migrate–aware conversion estimate
 
 **Core rule:** Genie Migrate cuts the typing, not the testing. For each source:

@@ -1,0 +1,125 @@
+{
+  "_about": "v3.7 estimation policy: governance settings read by render/validate_estimate.py (EST-*, DELIV-*) and render/review_card.py. Starting values to pilot, NOT empirically validated. Change via CHANGELOG with owner approval.",
+  "materiality": {
+    "override_abs_hours": 16,
+    "override_rel": 0.1,
+    "assumption_abs_hours": 8,
+    "reference_deviation_rel": 0.25
+  },
+  "independent_range_prompt": {
+    "total_hours_at_least": 300,
+    "when_no_comparables": true,
+    "when_new_capability": true
+  },
+  "scenario_factors": {
+    "_note": "Engineering scenarios (favourable / adverse multipliers on technical FDE hours) when a row has no explicit range. Not probabilities.",
+    "Hands-on": [
+      0.8,
+      1.3
+    ],
+    "Advisory": [
+      0.85,
+      1.25
+    ],
+    "Conditional": [
+      1.0,
+      1.0
+    ]
+  },
+  "phase_profile": {
+    "_note": "Diagnostic only, never a target. Share of technical FDE hours.",
+    "Architecture Review": [
+      5,
+      20
+    ],
+    "Design Pattern": [
+      0,
+      20
+    ],
+    "Code Review": [
+      0,
+      25
+    ],
+    "Build": [
+      35,
+      70
+    ],
+    "Test": [
+      10,
+      30
+    ],
+    "Advisory": [
+      3,
+      20
+    ]
+  },
+  "editable_levers": [
+    "quantity (driver count)",
+    "delivery responsibility (hands-on / advisory / customer-owned)",
+    "complexity tier",
+    "reuse of a prior unit",
+    "assumed readiness",
+    "explicit added or removed activity",
+    "justified technical adjustment (needs reason)"
+  ],
+  "override_reason_codes": [
+    "scope_change",
+    "complexity",
+    "reuse",
+    "readiness",
+    "customer_capacity",
+    "partner_capacity",
+    "reference_evidence",
+    "commercial_policy",
+    "estimator_judgement",
+    "error_fix"
+  ],
+  "evidence_grades": {
+    "A": "verified engagement-level time entries, role known",
+    "A-W": "verified workstream/task-coded time entries",
+    "B": "delivery-manager reconciliation against contemporaneous records",
+    "C": "retrospective FDE recollection",
+    "D": "proxies (Jira, git, calendar, artefacts) for scope and complexity only",
+    "E": "signed SOW hours (commercial reference only)"
+  },
+  "guarantee_words": [
+    "guarantee",
+    "guaranteed",
+    "warrant",
+    "warranty",
+    "we will ensure",
+    "assured outcome"
+  ],
+  "capabilities": [
+    "Unity Catalog",
+    "Unity Catalog Discover",
+    "Delta Lake",
+    "Lakeflow Connect",
+    "Lakeflow Spark Declarative Pipelines",
+    "Lakeflow Jobs",
+    "Auto Loader",
+    "Structured Streaming",
+    "Databricks SQL",
+    "Metric Views",
+    "AI/BI Dashboards",
+    "Genie",
+    "Genie Migrate",
+    "Databricks Apps",
+    "Lakebase",
+    "Model Serving",
+    "Agent Bricks",
+    "Mosaic AI Agent Framework",
+    "Vector Search",
+    "MLflow",
+    "AI Functions",
+    "Feature Store",
+    "Lakehouse Federation",
+    "Delta Sharing",
+    "Clean Rooms",
+    "Data Quality Monitoring",
+    "Declarative Automation Bundles",
+    "Serverless compute",
+    "System tables",
+    "Engagement"
+  ]
+}

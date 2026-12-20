@@ -1,20 +1,240 @@
 {
-  "meta": {"customer": "Example Bank", "use_case": "Genie Ontology Jumpstart", "version": 1, "archetype": "A3", "packs": ["GENIE"],
-           "region": "india", "fde_count": 1, "pace_hpw": 40, "delivery": "remote", "funding": "Prepaid T&M", "mode": "A",
-           "doc_file": "Example_Bank_Genie_Ontology_Jumpstart_FDE_Scoping_v1.docx",
-           "platform_ready": {"workspace": true, "unity_catalog": true, "hms_legacy": false}},
+  "meta": {
+    "customer": "Example Bank",
+    "use_case": "Genie Ontology Jumpstart",
+    "version": 1,
+    "archetype": "A3",
+    "packs": [
+      "GENIE"
+    ],
+    "region": "india",
+    "fde_count": 1,
+    "pace_hpw": 40,
+    "delivery": "remote",
+    "funding": "Prepaid T&M",
+    "mode": "A",
+    "doc_file": "Example_Bank_Genie_Ontology_Jumpstart_FDE_Scoping_v1.docx",
+    "platform_ready": {
+      "workspace": true,
+      "unity_catalog": true,
+      "hms_legacy": false
+    },
+    "revision": 1
+  },
   "rows": [
-    {"workstream": "01 Discovery", "phase": "Architecture Review", "activity": "Kickoff, KPI inventory, persona workshops", "sub_activities": "Inventory 15 KPIs; 2 persona workshops; 40+ real questions", "deliverable": "1 KPI register (15 KPIs); 1 question bank (40+ questions); exit: scope sign-off", "effort": "Hands-on", "resource": "FDE", "trace": "GENIE-DISC", "weeks": [16, 0, 0, 0, 0, 0], "scenarios": ["A", "B", "C"]},
-    {"workstream": "01 Discovery", "phase": "Architecture Review", "activity": "Pre-flight readiness", "sub_activities": "Prod catalog, serverless SQL, Genie, Pages previews, region", "deliverable": "1 readiness checklist (12 items); exit: all items green", "effort": "Advisory", "resource": "FDE", "trace": "GENIE-READY", "weeks": [6, 0, 0, 0, 0, 0], "scenarios": ["A", "B", "C"]},
-    {"workstream": "02 Semantic layer", "phase": "Build", "activity": "5 metric views", "sub_activities": "DPD, Overdue, Bounces, SLA, Risk; reconcile to MIS", "deliverable": "5 certified metric views; exit: reconciliation within 1%", "effort": "Hands-on", "resource": "FDE", "trace": "GENIE-MV", "weeks": [8, 24, 0, 0, 0, 0], "scenarios": ["A", "B", "C"]},
-    {"workstream": "02 Semantic layer", "phase": "Build", "activity": "6 Pages + glossary", "sub_activities": "6 Pages named after customer terms, owners sign off", "deliverable": "6 governed Pages + 1 glossary; exit: owner sign-off", "effort": "Hands-on", "resource": "FDE", "trace": "GENIE-PAGES", "weeks": [0, 8, 8, 0, 0, 0], "scenarios": ["B", "C"]},
-    {"workstream": "03 Genie agents", "phase": "Build", "activity": "2 Genie agents: Collections, Service", "sub_activities": "Persona, assets, SQL expressions, example SQL", "deliverable": "2 Genie agents (Collections, Service); exit: benchmark passed", "effort": "Hands-on", "resource": "FDE", "trace": "GENIE-AGENT", "weeks": [0, 0, 24, 24, 0, 0], "scenarios": ["A", "B", "C"]},
-    {"workstream": "03 Genie agents", "phase": "Test", "activity": "Benchmark gate", "sub_activities": "30+ questions per agent; up to 3 fix cycles", "deliverable": "1 benchmark report (60 questions, 2 agents); exit: accuracy >= 85%", "effort": "Hands-on", "resource": "FDE", "trace": "GENIE-BENCH", "weeks": [0, 0, 0, 8, 24, 8], "scenarios": ["A", "B", "C"]},
-    {"workstream": "04 Handover", "phase": "Advisory", "activity": "KT and governance playbook", "sub_activities": "2 KT sessions; governance playbook", "deliverable": "2 KT sessions; 1 playbook (8 chapters)", "effort": "Advisory", "resource": "FDE", "trace": "GENIE-KT", "weeks": [0, 0, 0, 0, 0, 12], "scenarios": ["B", "C"]},
-    {"workstream": "Contingency", "phase": "Contingency", "activity": "Buffer (15%)", "sub_activities": "General delivery risk", "deliverable": "—", "effort": "Buffer", "resource": "FDE", "trace": "", "weeks": [0, 0, 0, 0, 8, 18]},
-    {"workstream": "Program Management", "phase": "Program Management", "activity": "Governance cadence", "sub_activities": "Weekly status, RAID, steering", "deliverable": "6 weekly status reports; 2 steering decks", "effort": "Advisory", "resource": "PM", "trace": "A3-GOV", "weeks": [5, 5, 5, 5, 5, 5]}
+    {
+      "workstream": "01 Discovery",
+      "phase": "Architecture Review",
+      "activity": "Define the KPI and business-question baseline",
+      "sub_activities": "Inventory 15 KPIs; 2 persona workshops; 40+ real questions",
+      "deliverable": "1 KPI register (15 KPIs); 1 question bank (40+ questions); exit: scope sign-off",
+      "effort": "Hands-on",
+      "resource": "FDE",
+      "trace": "GENIE-DISC",
+      "weeks": [
+        16,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scenarios": [
+        "A",
+        "B",
+        "C"
+      ],
+      "capability": "Engagement"
+    },
+    {
+      "workstream": "01 Discovery",
+      "phase": "Architecture Review",
+      "activity": "Review platform and feature readiness",
+      "sub_activities": "Prod catalog, serverless SQL, Genie, Pages previews, region",
+      "deliverable": "1 readiness checklist (12 items); exit: all items green",
+      "effort": "Advisory",
+      "resource": "FDE",
+      "trace": "GENIE-READY",
+      "weeks": [
+        6,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scenarios": [
+        "A",
+        "B",
+        "C"
+      ],
+      "capability": "Unity Catalog"
+    },
+    {
+      "workstream": "02 Semantic layer",
+      "phase": "Build",
+      "activity": "Build and certify 5 metric views",
+      "sub_activities": "DPD, Overdue, Bounces, SLA, Risk; reconcile to MIS",
+      "deliverable": "5 certified metric views; exit: reconciliation within 1%",
+      "effort": "Hands-on",
+      "resource": "FDE",
+      "trace": "GENIE-MV",
+      "weeks": [
+        8,
+        24,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scenarios": [
+        "A",
+        "B",
+        "C"
+      ],
+      "capability": "Metric Views",
+      "sizing": {
+        "basis": "hands-on",
+        "tier": "metric_views",
+        "count": 5
+      }
+    },
+    {
+      "workstream": "02 Semantic layer",
+      "phase": "Build",
+      "activity": "Publish 6 governed Pages and 1 glossary",
+      "sub_activities": "6 Pages named after customer terms, owners sign off",
+      "deliverable": "6 governed Pages + 1 glossary; exit: owner sign-off",
+      "effort": "Hands-on",
+      "resource": "FDE",
+      "trace": "GENIE-PAGES",
+      "weeks": [
+        0,
+        8,
+        8,
+        0,
+        0,
+        0
+      ],
+      "scenarios": [
+        "B",
+        "C"
+      ],
+      "capability": "Unity Catalog Discover"
+    },
+    {
+      "workstream": "03 Genie agents",
+      "phase": "Build",
+      "activity": "Configure 2 Genie agents (Collections, Service)",
+      "sub_activities": "Persona, assets, SQL expressions, example SQL",
+      "deliverable": "2 Genie agents (Collections, Service); exit: benchmark passed",
+      "effort": "Hands-on",
+      "resource": "FDE",
+      "trace": "GENIE-AGENT",
+      "weeks": [
+        0,
+        0,
+        24,
+        24,
+        0,
+        0
+      ],
+      "scenarios": [
+        "A",
+        "B",
+        "C"
+      ],
+      "capability": "Genie"
+    },
+    {
+      "workstream": "03 Genie agents",
+      "phase": "Test",
+      "activity": "Benchmark both Genie agents against agreed questions",
+      "sub_activities": "30+ questions per agent; up to 3 fix cycles",
+      "deliverable": "1 benchmark report (60 questions, 2 agents); exit: accuracy >= 85%",
+      "effort": "Hands-on",
+      "resource": "FDE",
+      "trace": "GENIE-BENCH",
+      "weeks": [
+        0,
+        0,
+        0,
+        8,
+        24,
+        8
+      ],
+      "scenarios": [
+        "A",
+        "B",
+        "C"
+      ],
+      "capability": "Genie"
+    },
+    {
+      "workstream": "04 Handover",
+      "phase": "Advisory",
+      "activity": "Hand over through 2 KT sessions and a governance playbook",
+      "sub_activities": "2 KT sessions; governance playbook",
+      "deliverable": "2 KT sessions; 1 playbook (8 chapters); exit: customer team ships 1 agent change unaided",
+      "effort": "Advisory",
+      "resource": "FDE",
+      "trace": "GENIE-KT",
+      "weeks": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        12
+      ],
+      "scenarios": [
+        "B",
+        "C"
+      ],
+      "capability": "Genie"
+    },
+    {
+      "workstream": "Contingency",
+      "phase": "Contingency",
+      "activity": "Buffer (15%) — delivery contingency",
+      "sub_activities": "Reserved effort for in-scope delivery uncertainty; does not extend scope or fund conditional activities.",
+      "deliverable": "—",
+      "effort": "Buffer",
+      "resource": "FDE",
+      "trace": "",
+      "weeks": [
+        0,
+        0,
+        0,
+        0,
+        8,
+        18
+      ]
+    },
+    {
+      "workstream": "Program Management",
+      "phase": "Program Management",
+      "activity": "Coordinate delivery and report status",
+      "sub_activities": "Weekly status, RAID, steering",
+      "deliverable": "6 weekly status reports; 2 steering decks",
+      "effort": "Advisory",
+      "resource": "PM",
+      "trace": "A3-GOV",
+      "weeks": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "capability": "Engagement"
+    }
   ],
-  "rates": {"FDE": 162.5, "PM": 118.75},
+  "rates": {
+    "FDE": 162.5,
+    "PM": 118.75
+  },
   "objective": "Stand up a governed semantic layer and 2 Genie agents for Collections and Service.",
   "background": "Analysts rely on BI and spreadsheet MIS with inconsistent KPI definitions.",
   "assumptions": [
@@ -50,14 +270,96 @@
     "[Engagement & commercial] Additional engagement assumption number 14.",
     "[Engagement & commercial] Additional engagement assumption number 15."
   ],
-  "out_of_scope": ["Write-back, workflow and Lakebase features.", "More than 2 Genie agents.", "Production promotion by Databricks."],
-  "deliverables": ["KPI register (15 KPIs)", "5 metric views", "6 Pages + glossary", "2 Genie agents: Collections, Service", "Benchmark report", "Governance playbook"],
-  "volumetric": [{"dimension": "Tables in scope", "volume": "15 + 2 lookups", "basis": "All"}],
-  "conditional_rows": [{"activity": "Third Genie agent: Sales", "trigger": "If Sales data lands by Week 3", "hours": 24}],
-  "sow": {"number": "001", "legal_entity": "Example Bank Ltd", "service_pattern": "TM"},
+  "out_of_scope": [
+    "Write-back, workflow and Lakebase features.",
+    "More than 2 Genie agents.",
+    "Production promotion by Databricks."
+  ],
+  "deliverables": [
+    "KPI register (15 KPIs)",
+    "5 metric views",
+    "6 Pages + glossary",
+    "2 Genie agents: Collections, Service",
+    "Benchmark report",
+    "Governance playbook"
+  ],
+  "volumetric": [
+    {
+      "dimension": "Tables in scope",
+      "volume": "15 + 2 lookups",
+      "basis": "All"
+    }
+  ],
+  "conditional_rows": [
+    {
+      "activity": "Third Genie agent: Sales",
+      "trigger": "If Sales data lands by Week 3",
+      "hours": 24,
+      "deliverable": "1 additional Genie agent (Sales); exit: benchmark passed",
+      "trace": "GENIE-AGENT"
+    }
+  ],
+  "sow": {
+    "number": "001",
+    "legal_entity": "Example Bank Ltd",
+    "service_pattern": "TM"
+  },
   "scenarios": [
-    {"name": "A", "label": "Guardrailed MVP", "scope_summary": "Core only: discovery, metric views, 2 agents, benchmark", "fde_hours": 163, "pm_hours": 30, "weeks": 4, "estimated_cost": 30050.0, "key_tradeoffs": "No Pages/KT; glossary later"},
-    {"name": "B", "label": "Recommended baseline", "scope_summary": "Adds Pages + glossary and KT", "fde_hours": 196, "pm_hours": 30, "weeks": 6, "estimated_cost": 35412.5, "key_tradeoffs": "Balanced"},
-    {"name": "C", "label": "Full / accelerated", "scope_summary": "Same scope as B; 2 FDEs compress to ~3.5 weeks", "fde_hours": 196, "pm_hours": 30, "weeks": 4, "estimated_cost": 35412.5, "key_tradeoffs": "Higher weekly burn; same hours"}
+    {
+      "name": "A",
+      "label": "Guardrailed MVP",
+      "scope_summary": "Core only: discovery, metric views, 2 agents, benchmark",
+      "fde_hours": 163,
+      "pm_hours": 30,
+      "weeks": 4,
+      "estimated_cost": 30050.0,
+      "key_tradeoffs": "No Pages/KT; glossary later"
+    },
+    {
+      "name": "B",
+      "label": "Recommended baseline",
+      "scope_summary": "Adds Pages + glossary and KT",
+      "fde_hours": 196,
+      "pm_hours": 30,
+      "weeks": 6,
+      "estimated_cost": 35412.5,
+      "key_tradeoffs": "Balanced"
+    },
+    {
+      "name": "C",
+      "label": "Full / accelerated",
+      "scope_summary": "Same scope as B; 2 FDEs compress to ~3.5 weeks",
+      "fde_hours": 196,
+      "pm_hours": 30,
+      "weeks": 4,
+      "estimated_cost": 35412.5,
+      "key_tradeoffs": "Higher weekly burn; same hours"
+    }
+  ],
+  "key_assumptions": [
+    {
+      "id": "KA-1",
+      "text": "Source tables for the 15 KPIs already exist in Unity Catalog with stable definitions",
+      "owner": "Customer data lead",
+      "status": "unconfirmed",
+      "if_false": "+16 to +24 FDE h for data preparation, or move to a prerequisite",
+      "hours_impact": 20
+    },
+    {
+      "id": "KA-2",
+      "text": "Business owners give benchmark answers for 60 questions by week 4",
+      "owner": "Customer product owner",
+      "status": "unconfirmed",
+      "if_false": "benchmark slips 1 week; +8 FDE h re-run",
+      "hours_impact": 8
+    },
+    {
+      "id": "KA-3",
+      "text": "Genie and metric views are enabled in the target workspace",
+      "owner": "Customer platform admin",
+      "status": "confirmed",
+      "if_false": "readiness work becomes a prerequisite",
+      "hours_impact": 6
+    }
   ]
 }

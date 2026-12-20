@@ -47,7 +47,7 @@ Baselines only. Override with reference-engagement evidence and cite it. Always 
 | Categories as configuration + confidence bands | 6 | 8 | 12 |
 | Entity resolution | 6 | 8 | 12 |
 | Vector Search dedup / retrieval index | 6 | 10 | 14 |
-| Metric view (per view, incl. test) | 2 | 4 | 6 |
+| Metric view (per view, incl. test) — only for a single bespoke view or a review/fix of named views; a counted set of views is sized by the §1b GENIE-MV tier only (v3.7, one sizing path ⚙ `ADV-DOUBLE`) | 2 | 4 | 6 |
 | `ai_forecast` baseline (per grain) | 4 | 6–8 | 10 |
 | Custom forecast model (one grain / three grains) | 12 / 18 | 16 / 24 | 32 / 36 |
 | Back-testing (per grain) | 3 | 4 | 6 |
@@ -78,6 +78,40 @@ Baselines only. Override with reference-engagement evidence and cite it. Always 
 | Documentation (per major document) | 4 | 4–6 | 8 |
 | Hypercare (per week) | 4 | 8 | 12 |
 
+## 1b. Volume tiers — rows that MUST scale with counts (v3.2)
+Machine copy: `references/volume-tiers.yaml` (read by `render/validate_scope.py`). Change both together; `tests/test_validate_scope.py` checks they match.
+
+A flat band from §1 is only valid up to the "base covers" volume. Above it, add the increment per unit block **before** applying the archetype factor. Always state the count and the tier in the row's Sub-activities (e.g. "153 tables = base + 3 × 50"). Source of the counts: the Quantified-details table (SKILL.md 8.2); unknown counts use the Assumed default and become an assumption.
+
+| Row type (trace) | Base covers | Hands-on base h | + per extra block | Advisory (A1/A2/A6) base / per block |
+|---|---|---|---|---|
+| CDC / ERP source tables (DE-INGEST, e.g. SAP) | 25 tables | 24 | +12 per 50 tables | 10 / +5 |
+| Referential / field rule catalogue | 25 rules | 8 | +6 per 50 rules | 4 / +2 |
+| Streaming feeds (DE-INGEST, streaming) | 3 streams | 16 | +8 per 5 streams | 8 / +4 |
+| Telemetry formats / OEM layouts (canonical model) | 1 layout | 16 | +8 per layout | 8 / +4 |
+| Metadata framework control tables (DE-PIPE) | 10 tables | 24 | +8 per 20 tables | 12 / +4 |
+| DQ rule types / rules (DE-DQ) | 5 types | 16 | +4 per 3 types | 8 / +2 |
+| Gold data products (certification) | 10 products | 16 | +8 per 25 products | 8 / +4 |
+| Metric views (GENIE-MV) | 5 views | 16 | +8 per 10 views | 8 / +4 |
+| Reports / dashboards to rationalise or parity-test | 20 reports | 12 | +6 per 50 reports | 6 / +3 |
+| Legacy functions / scripts / jobs (MIG-JOBS, Lambda, cron) | 10 jobs | 12 | +6 per 20 jobs | 6 / +3 per 20 (review sample ≤10 stays fixed) |
+| Warehouse objects to migrate (MIG-CODE sample) | 10 objects | see `migration/` | see `migration/` | 10 / +4 per 50 objects (pattern guide breadth) |
+| Outbound exports / files | 3 exports | 8 | +4 per 5 exports | 4 / +2 |
+| History backfill (DE-VAL-HIST) | 1 TB / 1 layout | 14 | +6 per extra layout, +4 per 10 TB | 6 / +3 |
+| ML model families (MLOPS-TRAIN) | 1 family | 24 | next family on the curve | 12–20 per family |
+| Genie agents (GENIE-AGENT) | 1 agent | 16 | 8–12 per extra agent | 8 + 4 per extra agent |
+| AI Gateway providers / MCP tools (AGENT-GW, AGENT-TOOLS) | 1 provider / 2 tools | 10 / 6 | +4 per provider, +3 per 2 tools | 6 / +2 |
+
+## 1c. Programme rows sized from duration (A6, and any A2/A4 ≥ 12 weeks)
+
+| Row (trace) | Hours |
+|---|---|
+| Design authority & weekly checkpoint (A6-DA) | 3 h/week × programme weeks (incl. prep and partner design/code review); 2 h/week only if the build is a single workstream |
+| Wave gate review (A6-GATE) | 6 h per gate (≥ 1 gate per wave) |
+| Go-live support (A3-HYPER / A6-GOLIVE) | 12 h per go-live wave |
+| Hypercare after final go-live | 8 h/week × 2 weeks (advisory) |
+| PM (programme) | 4 h/week × programme weeks when ≥ 3 parties (customer, partner, Databricks) |
+
 ## 2. Scaling rules
 
 - **Decreasing effort:** first instance full; then about 85% → 60% → 45% → 30% of the first.
@@ -91,6 +125,11 @@ Baselines only. Override with reference-engagement evidence and cite it. Always 
 - **Forecast grains:** each extra grain adds a baseline run and back-testing.
 - **Buffer:** always 15% of sized FDE rows, single Buffer row (preview risk is handled by `ASM-PREVIEW` fallbacks, not a bigger buffer).
 - **Pace:** weeks = (FDE rows + buffer) ÷ (archetype pace × FDE count). Never assume 40 h/week for A1/A2.
+- **Volume tiers first (v3.2):** any row whose unit appears in §1b is sized from its count, never from the flat §1 band alone. A row that covers 153 tables cannot carry the same hours as one that covers 15.
+- **Waves are rows (v3.2):** each technology, business-line or site wave gets its own `*-WAVE` row (canonical model, KPI parity, gate review), with the decreasing curve applied across waves (100 → 85 → 60 → 45 percent). Never fold waves into one generic row.
+- **Duration works both ways (v3.2):** when the user or inputs state a programme duration ≥ 12 weeks, compute the floor = weeks × 15 h/week × FDE count and size the §1c duration rows first. If bottom-up rows + buffer < floor, the estimate is under-sized — re-size, don't taper. Never taper below 15 h/week while build waves are still running (`render/validate_estimate.py` MATH-FLOOR).
+- **Tier boundaries (v3.7):** a count that sits exactly on a §1b boundary (e.g. 5 metric views) adds a full block for the next unit; `EST-TIER-EDGE` flags it and the sizing review card lists it under "What moves the estimate most". Confirm the count rather than smoothing the tier; tier values are unchanged in v3.7.
+- **Advisory factor is per row, not global (v3.2):** apply the 40–60 percent factor to review-type rows only; design-authority, gate, wave and KT rows are sized from §1c at full value.
 - **Calibrate:** after sizing, run the benchmark check (SKILL.md 10.6) against `benchmarks/`.
 
 ## 3. SQL pattern

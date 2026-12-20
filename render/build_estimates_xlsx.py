@@ -88,6 +88,7 @@ def totals(m):
 # ---------------------------------------------------------------- XLSX renderer
 import csv, os, sys
 
+LAYOUT_VERSION = "3.6"  # workbook layout; read_estimates_xlsx.py also reads 3.5 (no Overview, no Hands-on by, header row 2)
 META_KEYS = ["meta", "sow", "objective", "background", "disclaimer", "deliverables", "conditional_rows",
              "prerequisites", "databricks_provides", "customer_provides", "budget", "rate_source", "scenarios"]
 
@@ -112,10 +113,10 @@ def _plain_csv(m, out_path):
     with open(est, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["Sno", "Workstream", "Phases", "Activities/tasks", "Sub-activities", "Deliverables",
-                    "Effort", "Resource", "Ownership", "Trace", "Hours"] + [f"Week {i+1}" for i in range(nweeks)])
+                    "Effort", "Resource", "Ownership", "Hands-on by", "Trace", "Hours"] + [f"Week {i+1}" for i in range(nweeks)])
         for i, r in enumerate(m["rows"], 1):
             w.writerow([i, r["workstream"], r["phase"], r["activity"], r["sub_activities"], r["deliverable"],
-                        r["effort"], r["resource"], r.get("ownership", "Databricks"), r["trace"], row_hours(r)] + r["weeks"])
+                        r["effort"], r["resource"], r.get("ownership", "Databricks"), _hands_on_by(r, m["meta"]), r["trace"], row_hours(r)] + r["weeks"])
     paths.append(est)
     ao = base + "_Assumptions_OOS.csv"
     with open(ao, "w", newline="", encoding="utf-8") as f:
@@ -128,106 +129,269 @@ def _plain_csv(m, out_path):
     return paths
 
 
+def _hands_on_by(r, meta):
+    """Who does the hands-on work for this row (v3.6). Advisory rows: the partner or customer builds; Databricks advises."""
+    if r.get("hands_on_by"):
+        return r["hands_on_by"]
+    if r.get("effort") == "Advisory" and r.get("resource") == "FDE":
+        p = meta.get("partner")
+        return p if p and str(p).lower() not in ("none", "n/a", "") else "Customer"
+    return "Databricks"
+
+
+# Visual standard (v3.6): restrained palette; dark text on light fills; status never by colour alone.
+PALETTE = {"title": "142A38", "header": "344D5C", "accent": "FF3621", "band": "F4F7F9", "border": "D7E1E6",
+           "input": "EAF3FF", "calc": "F1F4F6", "buffer": "FFF1D6", "pm": "EDE8F7", "bar": "8BCAE7", "warn": "FFF0CC"}
+
+
 def build(m, out_path, styled=True):
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
     from openpyxl.utils import get_column_letter as L
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.formatting.rule import CellIsRule
 
     meta = m["meta"]
     rows = m["rows"]
     nweeks = len(rows[0]["weeks"])
     rates = m.get("rates", {})
     india = (meta.get("region", "india").lower() == "india")
+    cur = meta.get("currency", "USD")
+    money = '"$"#,##0.00' if cur == "USD" else '#,##0.00'
+    hrs_fmt = '#,##0;-#,##0;""'
     wb = Workbook()
-    thin = Side(style="thin", color="000000")
+    P = PALETTE
+    thin = Side(style="thin", color=P["border"])
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
-    hdr_fill = PatternFill("solid", fgColor="D9D9D9")
-    bar_fill = PatternFill("solid", fgColor="8BCAE7")
+    hdr_fill = PatternFill("solid", fgColor=P["header"])
+    fill = lambda k: PatternFill("solid", fgColor=P[k])
+    kind = "Advisory" if meta.get("archetype", "") in ("A1", "A2", "A6") else "Delivery"
+    t = totals(m)
+
+    def title(ws, text, sub=None, width=8):
+        ws.cell(1, 1, text)
+        if sub:
+            ws.cell(2, 1, sub)
+        if styled:
+            ws.cell(1, 1).font = Font(bold=True, size=14, color=P["title"])
+            if sub:
+                ws.cell(2, 1).font = Font(italic=True, size=9, color="536773")
 
     def style_header(ws, r, c1, c2):
         if not styled:
             return
         for c in range(c1, c2 + 1):
             cell = ws.cell(r, c)
-            cell.font = Font(bold=True, size=11)
+            cell.font = Font(bold=True, size=10, color="FFFFFF")
             cell.fill = hdr_fill
             cell.border = border
-            cell.alignment = Alignment(wrap_text=True, vertical="top")
+            cell.alignment = Alignment(wrap_text=True, vertical="center")
+        ws.row_dimensions[r].height = 30
 
-    def style_body(ws, r1, r2, c1, c2, bold=False):
+    def style_body(ws, r1, r2, c1, c2, bold=False, band=True):
         if not styled:
             return
         for r in range(r1, r2 + 1):
             for c in range(c1, c2 + 1):
                 cell = ws.cell(r, c)
-                cell.font = Font(size=10, bold=bold)
+                cell.font = Font(size=10, bold=bold, color="203440")
                 cell.border = border
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
+                if band and not bold and (r - r1) % 2 == 1:
+                    cell.fill = fill("band")
+                if bold:
+                    cell.fill = fill("calc")
 
-    # ---- Tab 1: Assumptions & OOS
-    ws = wb.active
-    ws.title = "Assumptions & OOS"
-    heads = ["#", "Assumptions", "", "Out of Scope", "", "Advisory Sections" if meta.get("archetype", "") in ("A1", "A2") else "Delivery Sections", "", "Deliverables"]
+    def setup(ws, landscape=True, header_rows=None):
+        if not styled:
+            return
+        ws.sheet_view.showGridLines = False
+        ws.page_setup.orientation = "landscape" if landscape else "portrait"
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        if header_rows:
+            ws.print_title_rows = header_rows
+
+    # ---- Tab 0: Overview (v3.6; derived view, never read back)
+    ov = wb.active
+    ov.title = "Overview"
+    title(ov, f"{meta['customer']} — {meta.get('use_case', '')}: Databricks FDE {kind} Estimate (v{meta.get('version', 1)})",
+          "Summary view. Edit the Estimation tab; figures here are live formulas.")
+    first = 4  # Estimation first data row (header row 3)
+    last = first + len(rows) - 1
+    kv = [("Customer", meta["customer"]), ("Partner", meta.get("partner", "None")), ("Use case", meta.get("use_case", "")),
+          ("Engagement type", f"{kind} ({meta.get('archetype', '')})"), ("Funding", meta.get("funding", "")),
+          ("Duration (weeks)", nweeks), ("FDE hours (incl. buffer)", f'=SUMIF(Estimation!$H${first}:$H${last},"FDE",Estimation!$L${first}:$L${last})'),
+          ("PM hours", f'=SUMIF(Estimation!$H${first}:$H${last},"PM",Estimation!$L${first}:$L${last})'),
+          ("Total hours", "=B10+B11"), ("Estimated fees", f"=Pricing!D4"), ("Version", meta.get("version", 1))]
+    for k, (a, b) in enumerate(kv):
+        ov.cell(4 + k, 1, a); ov.cell(4 + k, 2, b)
+    style_body(ov, 4, 3 + len(kv), 1, 2, band=False)
+    if styled:
+        for k in range(len(kv)):
+            ov.cell(4 + k, 1).font = Font(bold=True, size=10, color="203440")
+        for rr in (10, 11, 12):
+            ov.cell(rr, 2).number_format = hrs_fmt
+        ov.cell(13, 2).number_format = money
+        for rr in (12, 13):
+            ov.cell(rr, 2).font = Font(bold=True, size=12, color=P["title"])
+    r0 = 5 + len(kv)
+    ov.cell(r0, 1, "Objective"); ov.cell(r0, 2, m.get("objective", ""))
+    if styled:
+        ov.cell(r0, 1).font = Font(bold=True, size=11, color=P["title"])
+        ov.cell(r0, 2).alignment = Alignment(wrap_text=True, vertical="top")
+    ws_r = r0 + 2
+    ov.cell(ws_r, 1, "What you get, by workstream")
+    if styled: ov.cell(ws_r, 1).font = Font(bold=True, size=11, color=P["title"])
+    oh = ["Workstream", "Deliverables (count × artefact; exit)", "FDE hours", "Weeks active", "Databricks capability"]
+    for c, h in enumerate(oh, 1):
+        ov.cell(ws_r + 1, c, h)
+    style_header(ov, ws_r + 1, 1, len(oh))
+    wss = []
+    for r in rows:
+        if r["effort"] in ("Buffer",) or r["resource"] != "FDE":
+            continue
+        if r["workstream"] not in wss:
+            wss.append(r["workstream"])
+    for k, wsn in enumerate(wss):
+        rr = ws_r + 2 + k
+        mine = [r for r in rows if r["workstream"] == wsn and r["resource"] == "FDE" and r["effort"] != "Buffer"]
+        act = [i for i, w_ in enumerate(map(sum, zip(*[r["weeks"] for r in mine]))) if w_]
+        ov.cell(rr, 1, wsn)
+        ov.cell(rr, 2, "\n".join(f"• {r['deliverable']}" for r in mine if r.get("deliverable")))
+        ov.cell(rr, 3, f'=SUMIFS(Estimation!$L${first}:$L${last},Estimation!$B${first}:$B${last},A{rr},Estimation!$H${first}:$H${last},"FDE",Estimation!$G${first}:$G${last},"<>Buffer")')
+        ov.cell(rr, 4, f"W{act[0]+1}–W{act[-1]+1}" if act else "")
+        caps_ = []
+        for r in mine:
+            for c_ in str(r.get("capability") or "").split(";"):
+                if c_.strip() and c_.strip() not in caps_:
+                    caps_.append(c_.strip())
+        ov.cell(rr, 5, ", ".join(caps_))  # v3.7
+    wl_ = ws_r + 1 + len(wss)
+    style_body(ov, ws_r + 2, wl_, 1, len(oh))
+    if styled:
+        for rr in range(ws_r + 2, wl_ + 1):
+            ov.cell(rr, 3).number_format = hrs_fmt
+            ov.row_dimensions[rr].height = max(30, 14 * (1 + str(ov.cell(rr, 2).value or "").count("\n")))
+    nr = wl_ + 2
+    cust = [x for x in (m.get("customer_provides") or m.get("prerequisites") or [])]
+    if cust:
+        ov.cell(nr, 1, "What we need from you")
+        if styled: ov.cell(nr, 1).font = Font(bold=True, size=11, color=P["title"])
+        for k, x in enumerate(cust):
+            ov.cell(nr + 1 + k, 1, k + 1); ov.cell(nr + 1 + k, 2, x if isinstance(x, str) else json.dumps(x, ensure_ascii=False))
+        style_body(ov, nr + 1, nr + len(cust), 1, 2)
+        nr = nr + len(cust) + 2
+    oos = m.get("out_of_scope", [])
+    if oos:
+        ov.cell(nr, 1, "Not included (see Assumptions & OOS)")
+        if styled: ov.cell(nr, 1).font = Font(bold=True, size=11, color=P["title"])
+        for k, x in enumerate(oos[:5]):
+            ov.cell(nr + 1 + k, 1, k + 1); ov.cell(nr + 1 + k, 2, x)
+        style_body(ov, nr + 1, nr + min(5, len(oos)), 1, 2)
+        nr = nr + min(5, len(oos)) + 2
+    if m.get("conditional_rows"):
+        ov.cell(nr, 1, f"Optional / conditional scope: {len(m['conditional_rows'])} item(s), outside the total (Estimation tab)")
+        if styled: ov.cell(nr, 1).font = Font(italic=True, size=10, color="536773")
+        nr += 2
+    ov.cell(nr, 1, "Disclaimer"); ov.cell(nr, 2, m.get("disclaimer", "Estimates are indicative and based on current understanding; changes follow change control."))
+    if styled:
+        ov.cell(nr, 1).font = Font(bold=True, size=10); ov.cell(nr, 2).alignment = Alignment(wrap_text=True, vertical="top")
+    for col, wdt in zip("ABCD", (30, 80, 12, 14)):
+        ov.column_dimensions[col].width = wdt
+    setup(ov, landscape=False)
+
+    # ---- Tab 1: Assumptions & OOS (columns B and D are read back; v3.6 drops the duplicated Sections/Deliverables lists)
+    ws = wb.create_sheet("Assumptions & OOS")
+    heads = ["#", "Assumptions", "", "Out of Scope"]
     for c, h in enumerate(heads, 1):
         ws.cell(1, c, h)
     style_header(ws, 1, 1, len(heads))
     a, o = m.get("assumptions", []), m.get("out_of_scope", [])
-    secs = [r for r in rows if r["effort"] not in ("Buffer",) and r["resource"] == "FDE"]
-    n = max(len(a), len(o), len(secs))
+    n = max(len(a), len(o), 1)
     for i in range(n):
         ws.cell(i + 2, 1, i + 1)
         if i < len(a): ws.cell(i + 2, 2, a[i])
         if i < len(o): ws.cell(i + 2, 4, o[i])
-        if i < len(secs):
-            ws.cell(i + 2, 6, secs[i]["activity"])
-            ws.cell(i + 2, 8, secs[i]["deliverable"])
     style_body(ws, 2, n + 1, 1, len(heads))
+    if styled:
+        for i in range(n):
+            ws.cell(i + 2, 3).fill = PatternFill(fill_type=None); ws.cell(i + 2, 3).border = Border()
+        ws.cell(1, 3).fill = PatternFill(fill_type=None); ws.cell(1, 3).border = Border()
     r0 = n + 3
     ws.cell(r0, 1, "Engagement Objective"); ws.cell(r0, 2, m.get("objective", ""))
     ws.cell(r0 + 1, 1, "Disclaimer"); ws.cell(r0 + 1, 2, m.get("disclaimer", "Estimates are indicative and based on current understanding; changes follow change control."))
     if styled:
-        ws.cell(r0, 1).font = Font(bold=True); ws.cell(r0 + 1, 1).font = Font(bold=True)
-    for col, wdt in zip("ABCDEFGH", (5, 60, 2, 50, 2, 40, 2, 40)):
+        for rr in (r0, r0 + 1):
+            ws.cell(rr, 1).font = Font(bold=True); ws.cell(rr, 2).alignment = Alignment(wrap_text=True, vertical="top")
+    for col, wdt in zip("ABCD", (5, 70, 2, 55)):
         ws.column_dimensions[col].width = wdt
+    ws.freeze_panes = "A2"
+    setup(ws, landscape=True, header_rows="1:1")
 
-    # ---- Tab 2: Estimation
+    # ---- Tab 2: Estimation (system of record; headers are read back by name)
     es = wb.create_sheet("Estimation")
-    if meta.get("doc_file"):
-        es.cell(1, 1, f"Scoping Doc: {meta['doc_file']}")
-    H = 2
+    es.cell(1, 1, f"{meta['customer']} — Scope, deliverables & effort (v{meta.get('version', 1)})")
+    es.cell(2, 1, (f"Scoping doc: {meta['doc_file']}. " if meta.get("doc_file") else "") +
+            "Edit blue week cells only; Hours, Cost and totals are formulas. Rates come from the Pricing tab.")
+    if styled:
+        es.cell(1, 1).font = Font(bold=True, size=14, color=P["title"]); es.cell(2, 1).font = Font(italic=True, size=9, color="536773")
+    H = 3
     fixed = ["Sno", "Workstream", "Phases", "Activities/tasks", "Sub-activities", "Deliverables", "Effort",
-             "Resource", "Ownership", "Trace", "Hours", "Rate", "Cost"]
+             "Resource", "Ownership", "Hands-on by", "Trace", "Hours", "Rate", "Cost"]
+    ci = {h: k + 1 for k, h in enumerate(fixed)}
+    cH, cR, cC = L(ci["Hours"]), L(ci["Rate"]), L(ci["Cost"])
     wk0 = len(fixed) + 1
-    heads = fixed + [f"Week {i+1}" for i in range(nweeks)] + ["Totals"]
+    heads = fixed + [f"Week {i+1}" for i in range(nweeks)]
     for c, h in enumerate(heads, 1):
         es.cell(H, c, h)
     style_header(es, H, 1, len(heads))
-    first = H + 1
+    rate_ref = {"FDE": "Pricing!$B$2", "PM": "Pricing!$B$3"}
     for i, r in enumerate(rows):
         rr = first + i
         vals = [i + 1, r["workstream"], r["phase"], r["activity"], r["sub_activities"], r["deliverable"],
-                r["effort"], r["resource"], r.get("ownership", "Databricks"), r["trace"]]
+                r["effort"], r["resource"], r.get("ownership", "Databricks"), _hands_on_by(r, meta), r["trace"]]
         for c, v in enumerate(vals, 1):
             es.cell(rr, c, v)
         wl, wr = L(wk0), L(wk0 + nweeks - 1)
-        es.cell(rr, 11, f"=SUM({wl}{rr}:{wr}{rr})")
-        rate = rates.get(r["resource"]) if india else None
-        es.cell(rr, 12, rate if rate is not None else "[regional rate card needed]")
-        es.cell(rr, 13, f"=IFERROR(K{rr}*L{rr},0)")
+        es.cell(rr, ci["Hours"], f"=SUM({wl}{rr}:{wr}{rr})")
+        es.cell(rr, ci["Rate"], f"={rate_ref[r['resource']]}" if r["resource"] in rate_ref else "[rate needed]")
+        es.cell(rr, ci["Cost"], f"=IFERROR({cH}{rr}*{cR}{rr},0)")
         for k, h in enumerate(r["weeks"]):
             es.cell(rr, wk0 + k, h if h else None)
-        es.cell(rr, wk0 + nweeks, f"=K{rr}")
-    last = first + len(rows) - 1
     tr = last + 1
-    es.cell(tr, 4, "Totals")
-    es.cell(tr, 11, f"=SUM(K{first}:K{last})")
-    es.cell(tr, 13, f"=SUM(M{first}:M{last})")
+    es.cell(tr, ci["Activities/tasks"], "Totals")
+    es.cell(tr, ci["Hours"], f"=SUM({cH}{first}:{cH}{last})")
+    es.cell(tr, ci["Cost"], f"=SUM({cC}{first}:{cC}{last})")
     for k in range(nweeks):
         cl = L(wk0 + k)
         es.cell(tr, wk0 + k, f"=SUM({cl}{first}:{cl}{last})")
-    es.cell(tr, wk0 + nweeks, f"=K{tr}")
     style_body(es, first, last, 1, len(heads))
     style_body(es, tr, tr, 1, len(heads), bold=True)
+    if styled:
+        for i, r in enumerate(rows):
+            rr = first + i
+            tint = "buffer" if r["effort"] == "Buffer" else ("pm" if r["resource"] == "PM" else None)
+            for c in range(1, len(heads) + 1):
+                if tint:
+                    es.cell(rr, c).fill = fill(tint)
+            for k in range(nweeks):
+                es.cell(rr, wk0 + k).fill = fill("input") if not tint else fill(tint)
+                es.cell(rr, wk0 + k).alignment = Alignment(horizontal="center", vertical="top")
+                es.cell(rr, wk0 + k).number_format = hrs_fmt
+            es.cell(rr, ci["Hours"]).number_format = hrs_fmt
+            es.cell(rr, ci["Rate"]).number_format = money
+            es.cell(rr, ci["Cost"]).number_format = money
+            longest = max(len(str(r.get(k_, "") or "")) for k_ in ("sub_activities", "deliverable", "activity"))
+            es.row_dimensions[rr].height = min(120, max(30, 15 * (1 + longest // 55)))
+        es.cell(tr, ci["Cost"]).number_format = money
+        es.cell(tr, ci["Hours"]).number_format = hrs_fmt
+        es.auto_filter.ref = f"A{H}:{L(len(heads))}{last}"
+        lists = {"Effort": '"Advisory,Hands-on,Conditional,Buffer"', "Resource": '"FDE,PM"'}
+        for h, f_ in lists.items():
+            dv = DataValidation(type="list", formula1=f_, allow_blank=False)
+            es.add_data_validation(dv); dv.add(f"{L(ci[h])}{first}:{L(ci[h])}{last}")
     rs = tr + 2
     for c, h in enumerate(["Role", "Rate card (per hour)", "Hours", "Cost"], 1):
         es.cell(rs, c, h)
@@ -235,68 +399,100 @@ def build(m, out_path, styled=True):
     for j, role in enumerate(["FDE", "PM"], 1):
         rr = rs + j
         es.cell(rr, 1, role)
-        es.cell(rr, 2, rates.get(role) if india else "[regional rate card needed]")
-        es.cell(rr, 3, f'=SUMIF(H{first}:H{last},"{role}",K{first}:K{last})')
+        es.cell(rr, 2, f"={rate_ref[role]}")
+        es.cell(rr, 3, f'=SUMIF(H{first}:H{last},"{role}",{cH}{first}:{cH}{last})')
         es.cell(rr, 4, f"=IFERROR(B{rr}*C{rr},0)")
     es.cell(rs + 3, 1, "Total"); es.cell(rs + 3, 3, f"=C{rs+1}+C{rs+2}"); es.cell(rs + 3, 4, f"=D{rs+1}+D{rs+2}")
     style_body(es, rs + 1, rs + 2, 1, 4)
     style_body(es, rs + 3, rs + 3, 1, 4, bold=True)
+    if styled:
+        for rr in range(rs + 1, rs + 4):
+            es.cell(rr, 2).number_format = money; es.cell(rr, 3).number_format = hrs_fmt; es.cell(rr, 4).number_format = money
     if m.get("conditional_rows"):
         cr = rs + 5
-        es.cell(cr, 1, "Conditional activities (outside the total unless approved)")
-        if styled: es.cell(cr, 1).font = Font(bold=True)
-        for c, h in enumerate(["Activity", "Trigger", "Indicative FDE hours"], 1):
+        es.cell(cr, 1, "Conditional scope — excluded from the totals above; added only by written approval (change control)")
+        if styled: es.cell(cr, 1).font = Font(bold=True, color=P["title"])
+        chs = ["Activity", "Trigger", "Indicative FDE hours", "Deliverables", "Trace"]
+        for c, h in enumerate(chs, 1):
             es.cell(cr + 1, c, h)
-        style_header(es, cr + 1, 1, 3)
+        style_header(es, cr + 1, 1, len(chs))
         for j, c in enumerate(m["conditional_rows"], 2):
             es.cell(cr + j, 1, c["activity"]); es.cell(cr + j, 2, c["trigger"]); es.cell(cr + j, 3, c["hours"])
-        style_body(es, cr + 2, cr + 1 + len(m["conditional_rows"]), 1, 3)
-    es.freeze_panes = "E3"
-    for col, wdt in {"A": 5, "B": 22, "C": 16, "D": 34, "E": 60, "F": 32, "G": 11, "H": 9, "I": 11, "J": 14, "K": 8, "L": 10, "M": 11}.items():
-        es.column_dimensions[col].width = wdt
-    for k in range(nweeks + 1):
+            es.cell(cr + j, 4, c.get("deliverable", "")); es.cell(cr + j, 5, c.get("trace", ""))
+        style_body(es, cr + 2, cr + 1 + len(m["conditional_rows"]), 1, len(chs))
+        if styled:
+            for j in range(len(m["conditional_rows"])):
+                es.cell(cr + 2 + j, 3).fill = fill("warn")
+    es.freeze_panes = f"E{H+1}"
+    for h, wdt in {"Sno": 5, "Workstream": 20, "Phases": 15, "Activities/tasks": 34, "Sub-activities": 55, "Deliverables": 45,
+                   "Effort": 11, "Resource": 9, "Ownership": 12, "Hands-on by": 13, "Trace": 14, "Hours": 8, "Rate": 10, "Cost": 12}.items():
+        es.column_dimensions[L(ci[h])].width = wdt
+    for k in range(nweeks):
         es.column_dimensions[L(wk0 + k)].width = 7
+    setup(es, landscape=True, header_rows=f"{H}:{H}")
 
-    # ---- Tab 3: Gantt Chart
+    # ---- Tab 3: Gantt Chart (v3.6: every cell links to Estimation, so it can never drift)
     gs = wb.create_sheet("Gantt Chart")
-    t = totals(m)
-    kind = "Advisory" if meta.get("archetype", "") in ("A1", "A2") else "Delivery"
+    pace, nf = meta.get("pace_hpw"), meta.get("fde_count", 1)
     gs.cell(1, 1, f"{meta['customer']} — Databricks FDE {kind} : {t['weeks']}-Week Gantt (tied to Estimation)")
-    gs.cell(2, 1, f"FDE {t['fde_hours']} h incl. buffer; pace {meta.get('pace_hpw','?')} h/week × {meta.get('fde_count',1)} FDE; PM {t['pm_hours']} h; funding: {meta.get('funding','[funding]')}")
-    gs.merge_cells(start_row=2, start_column=1, end_row=2, end_column=nweeks + 2)
+    gs.cell(2, 1, f"FDE {t['fde_hours']} h incl. buffer; pace {pace if pace else '?'} h/week × {nf} FDE; PM {t['pm_hours']} h; funding: {meta.get('funding','[funding]')}")
+    gs.merge_cells(start_row=2, start_column=1, end_row=2, end_column=nweeks + 4)
     if styled:
-        gs.cell(1, 1).font = Font(bold=True, size=12)
+        gs.cell(1, 1).font = Font(bold=True, size=14, color=P["title"]); gs.cell(2, 1).font = Font(italic=True, size=9, color="536773")
     gh = 3
-    for c, h in enumerate(["Activities/tasks"] + [f"W{i+1}" for i in range(nweeks)] + ["Total"], 1):
+    for c, h in enumerate(["Activities/tasks", "Role", "Effort"] + [f"W{i+1}" for i in range(nweeks)] + ["Total"], 1):
         gs.cell(gh, c, h)
-    style_header(gs, gh, 1, nweeks + 2)
+    style_header(gs, gh, 1, nweeks + 4)
+    g0 = 4
     for i, r in enumerate(rows):
-        rr = gh + 1 + i
-        gs.cell(rr, 1, f"{r['activity']} ({r['resource']})")
-        for k, h in enumerate(r["weeks"]):
-            gs.cell(rr, 2 + k, h if h else None)
-        gs.cell(rr, nweeks + 2, f"=SUM(B{rr}:{L(nweeks+1)}{rr})")
+        rr, er = gh + 1 + i, first + i
+        gs.cell(rr, 1, f"=Estimation!{L(ci['Activities/tasks'])}{er}")
+        gs.cell(rr, 2, f"=Estimation!{L(ci['Resource'])}{er}")
+        gs.cell(rr, 3, f"=Estimation!{L(ci['Effort'])}{er}")
+        for k in range(nweeks):
+            gs.cell(rr, g0 + k, f'=IF(Estimation!{L(wk0+k)}{er}="","",Estimation!{L(wk0+k)}{er})')
+        gs.cell(rr, g0 + nweeks, f"=SUM({L(g0)}{rr}:{L(g0+nweeks-1)}{rr})")
     gl = gh + len(rows)
-    style_body(gs, gh + 1, gl, 1, nweeks + 2)
-    wt = gl + 1
-    gs.cell(wt, 1, "Weekly total (hrs)")
+    style_body(gs, gh + 1, gl, 1, nweeks + 4, band=False)
+    sums = [("FDE total (hrs)", "FDE"), ("PM total (hrs)", "PM"), ("Weekly total (hrs)", None)]
+    for j, (lab, role) in enumerate(sums, 1):
+        rr = gl + j
+        gs.cell(rr, 1, lab)
+        for k in range(nweeks + 1):
+            cl = L(g0 + k)
+            gs.cell(rr, g0 + k, f'=SUMIF($B${gh+1}:$B${gl},"{role}",{cl}{gh+1}:{cl}{gl})' if role else f"=SUM({cl}{gh+1}:{cl}{gl})")
+    cap_r = gl + len(sums) + 1
+    if pace:
+        gs.cell(cap_r, 1, "FDE capacity (pace × FDEs)")
+        gs.cell(cap_r + 1, 1, "FDE headroom (capacity − FDE total)")
+        for k in range(nweeks):
+            cl = L(g0 + k)
+            gs.cell(cap_r, g0 + k, pace * nf)
+            gs.cell(cap_r + 1, g0 + k, f"={cl}{cap_r}-{cl}{gl+1}")
+        gs.cell(cap_r, g0 + nweeks, f"=SUM({L(g0)}{cap_r}:{L(g0+nweeks-1)}{cap_r})")
+        gs.cell(cap_r + 1, g0 + nweeks, f"={L(g0+nweeks)}{cap_r}-{L(g0+nweeks)}{gl+1}")
+    style_body(gs, gl + 1, gl + len(sums), 1, nweeks + 4, bold=True)
+    if pace:
+        style_body(gs, cap_r, cap_r + 1, 1, nweeks + 4, band=False)
+    gs.column_dimensions["A"].width = 46; gs.column_dimensions["B"].width = 7; gs.column_dimensions["C"].width = 11
     for k in range(nweeks + 1):
-        cl = L(2 + k)
-        gs.cell(wt, 2 + k, f"=SUM({cl}{gh+1}:{cl}{gl})")
-    style_body(gs, wt, wt, 1, nweeks + 2, bold=True)
-    gs.column_dimensions["A"].width = 50
-    for k in range(nweeks + 1):
-        gs.column_dimensions[L(2 + k)].width = 7
-    if styled:  # shade Gantt bars after body styling
-        for i, r in enumerate(rows):
-            for k, h in enumerate(r["weeks"]):
-                if h:
-                    gs.cell(gh + 1 + i, 2 + k).fill = bar_fill
+        gs.column_dimensions[L(g0 + k)].width = 7
+    if styled:  # bars and capacity flags follow edits (conditional formatting, not static fills)
+        rng = f"{L(g0)}{gh+1}:{L(g0+nweeks-1)}{gl}"
+        gs.conditional_formatting.add(rng, CellIsRule(operator="greaterThan", formula=["0"], fill=fill("bar")))
+        if pace:
+            gs.conditional_formatting.add(f"{L(g0)}{cap_r+1}:{L(g0+nweeks-1)}{cap_r+1}",
+                                          CellIsRule(operator="lessThan", formula=["0"], fill=PatternFill("solid", fgColor="FDE5E3"), font=Font(bold=True, color="9C0006")))
+        for rr in range(gh + 1, cap_r + 2):
+            for k in range(nweeks + 1):
+                gs.cell(rr, g0 + k).alignment = Alignment(horizontal="center"); gs.cell(rr, g0 + k).number_format = hrs_fmt
+    gs.freeze_panes = f"{L(g0)}{gh+1}"
+    setup(gs, landscape=True, header_rows=f"{gh}:{gh}")
 
     # ---- Tab 4: Volumetric
     vs = wb.create_sheet("Volumetric")
     vs.cell(1, 1, f"Volumetric & {'Advisory-Sample' if kind == 'Advisory' else 'Delivery'} Reference")
-    if styled: vs.cell(1, 1).font = Font(bold=True, size=12)
+    if styled: vs.cell(1, 1).font = Font(bold=True, size=14, color=P["title"])
     for c, h in enumerate(["#", "Dimension / Workload", "Volume (as-is, per source document)", "Sample reviewed / scope basis"], 1):
         vs.cell(3, c, h)
     style_header(vs, 3, 1, 4)
@@ -304,14 +500,19 @@ def build(m, out_path, styled=True):
     for i, v in enumerate(vol, 1):
         vs.cell(3 + i, 1, i); vs.cell(3 + i, 2, v.get("dimension", "")); vs.cell(3 + i, 3, v.get("volume", "not stated")); vs.cell(3 + i, 4, v.get("basis", ""))
     style_body(vs, 4, 3 + len(vol), 1, 4)
+    if styled:
+        for i, v in enumerate(vol, 1):
+            if str(v.get("volume", "not stated")).strip().lower() in ("not stated", "", "tbc"):
+                vs.cell(3 + i, 3).fill = fill("warn")
     es_r = 5 + len(vol)
     for j, (k, v) in enumerate([("Customer", meta["customer"]), ("Partner", meta.get("partner", "None")),
                                  ("Archetype", meta.get("archetype", "")), ("Funding", meta.get("funding", ""))]):
         vs.cell(es_r + j, 2, k); vs.cell(es_r + j, 3, v)
     for col, wdt in zip("ABCD", (5, 34, 44, 44)):
         vs.column_dimensions[col].width = wdt
+    setup(vs, landscape=True, header_rows="3:3")
 
-    # ---- Tab 5: Pricing
+    # ---- Tab 5: Pricing (rates in B2:B3 are the single source; Estimation links to them; reader reads rows 2-3)
     ps = wb.create_sheet("Pricing")
     for c, h in enumerate(["Role", "Rate card (per hour)", "Hours", "Cost"], 1):
         ps.cell(1, c, h)
@@ -327,12 +528,22 @@ def build(m, out_path, styled=True):
         ps.cell(5, 1, "Budget"); ps.cell(5, 4, m["budget"])
         ps.cell(6, 1, "Headroom"); ps.cell(6, 4, "=D5-D4")
         nxt = 7
-    style_body(ps, 2, nxt - 1, 1, 4)
+    style_body(ps, 2, nxt - 1, 1, 4, band=False)
+    if styled:
+        for rr in range(2, nxt):
+            ps.cell(rr, 2).number_format = money; ps.cell(rr, 3).number_format = hrs_fmt; ps.cell(rr, 4).number_format = money
+        for rr in (2, 3):
+            ps.cell(rr, 2).fill = fill("input")
+        for c in range(1, 5):
+            ps.cell(4, c).font = Font(bold=True, size=11, color=P["title"]); ps.cell(4, c).fill = fill("calc")
+        if m.get("budget"):
+            ps.conditional_formatting.add("D6", CellIsRule(operator="lessThan", formula=["0"], fill=PatternFill("solid", fgColor="FDE5E3")))
     ps.cell(nxt + 1, 1, m.get("rate_source", "Rates: FDE & Enablement Services Offerings - Rates & Pricing, India tier (pricing/rate-card-india.md)"))
+    if styled: ps.cell(nxt + 1, 1).font = Font(italic=True, size=9, color="536773")
     if m.get("scenarios"):  # optional compact scenario comparison; read_estimates_xlsx.py only reads Pricing rows 2-3
         s0 = nxt + 3
         ps.cell(s0, 1, "Scenario comparison (Option B drives this workbook)")
-        if styled: ps.cell(s0, 1).font = Font(bold=True)
+        if styled: ps.cell(s0, 1).font = Font(bold=True, color=P["title"])
         sh = ["Option", "Label", "Scope", "FDE hours", "PM hours", "Weeks", "Estimated cost", "Key trade-offs"]
         for c, h in enumerate(sh, 1):
             ps.cell(s0 + 1, c, h)
@@ -342,29 +553,38 @@ def build(m, out_path, styled=True):
                     s.get("estimated_cost") if india else "[regional rate card needed]", s.get("key_tradeoffs")]
             for c, v in enumerate(vals, 1):
                 ps.cell(s0 + j, c, v)
+            if styled:
+                ps.cell(s0 + j, 7).number_format = money
         style_body(ps, s0 + 2, s0 + 1 + len(m["scenarios"]), 1, len(sh))
         for col, wdt in zip("EFGH", (10, 8, 14, 40)):
             ps.column_dimensions[col].width = wdt
     for col, wdt in zip("ABCD", (24, 22, 10, 14)):
         ps.column_dimensions[col].width = wdt
+    setup(ps, landscape=True)
 
     # ---- hidden _meta tab (round-trip support for read_estimates_xlsx.py)
     mt = wb.create_sheet("_meta")
     payload = {k: m[k] for k in META_KEYS if k in m}
     payload["row_tags"] = [[r["activity"], r["scenarios"]] for r in rows if r.get("scenarios")]
+    payload["layout_version"] = LAYOUT_VERSION
     mt.cell(1, 1, json.dumps(payload, ensure_ascii=False))
     mt.sheet_state = "hidden"
-
+    try:
+        from openpyxl.workbook.properties import CalcProperties
+        wb.calculation = CalcProperties(fullCalcOnLoad=True)
+    except Exception:
+        pass
+    wb.active = 0
     wb.save(out_path)
 
 
 def self_check(m, out_path):
     from openpyxl import load_workbook
     wb = load_workbook(out_path)
-    want = ["Assumptions & OOS", "Estimation", "Gantt Chart", "Volumetric", "Pricing"]
+    want = ["Overview", "Assumptions & OOS", "Estimation", "Gantt Chart", "Volumetric", "Pricing"]
     problems = [f"missing tab {t}" for t in want if t not in wb.sheetnames]
     es = wb["Estimation"]
-    n = sum(1 for r in range(3, 3 + len(m["rows"])) if es.cell(r, 4).value)
+    n = sum(1 for r in range(4, 4 + len(m["rows"])) if es.cell(r, 4).value)
     if n != len(m["rows"]):
         problems.append(f"Estimation rows {n} != {len(m['rows'])}")
     for ws in wb.worksheets:

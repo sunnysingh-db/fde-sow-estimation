@@ -1,0 +1,115 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "fde-sow-estimation close-out / estimate-at-completion record (v3.7)",
+  "description": "Engagement-level feedback. Never allocate actual hours to workstreams by the estimate's shares (modules/feedback-loop.md).",
+  "type": "object",
+  "required": [
+    "engagement_key",
+    "record_type",
+    "as_of",
+    "fde_hours",
+    "evidence_grade"
+  ],
+  "properties": {
+    "engagement_key": {
+      "type": "string",
+      "description": "sha256(customer|use_case)[:16] from ledger.py; no customer names"
+    },
+    "salesforce_project_id": {
+      "type": "string"
+    },
+    "estimate_revision": {
+      "type": "integer"
+    },
+    "record_type": {
+      "enum": [
+        "eac",
+        "closeout"
+      ]
+    },
+    "as_of": {
+      "type": "string",
+      "description": "ISO date"
+    },
+    "fde_hours": {
+      "type": "number",
+      "description": "eac: hours spent + forecast to complete; closeout: final hours"
+    },
+    "pm_hours": {
+      "type": "number"
+    },
+    "evidence_grade": {
+      "enum": [
+        "A",
+        "A-W",
+        "B",
+        "C",
+        "D",
+        "E"
+      ]
+    },
+    "scope_completed": {
+      "enum": [
+        "yes",
+        "substantially",
+        "partial",
+        "no"
+      ]
+    },
+    "scope_change": {
+      "enum": [
+        "none",
+        "added",
+        "removed",
+        "both"
+      ]
+    },
+    "scope_change_hours": {
+      "type": "number",
+      "description": "rough size of added (+) or removed (-) scope, FDE h"
+    },
+    "main_variance_reason": {
+      "enum": [
+        "scope_change",
+        "customer_readiness",
+        "data_quality",
+        "complexity_underestimated",
+        "complexity_overestimated",
+        "partner_capacity",
+        "customer_capacity",
+        "platform_issue",
+        "staffing_change",
+        "commercial_floor",
+        "none"
+      ]
+    },
+    "misestimated_activities": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "activity",
+          "direction"
+        ],
+        "properties": {
+          "activity": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "under",
+              "over"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "recorded_by": {
+      "type": "string"
+    }
+  }
+}
