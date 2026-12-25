@@ -35,6 +35,31 @@ Tables/views with simple DDL: use S. ETL mappings: grade by transformation count
 - L: `a × 0.85`
 - VH: `a × 0.6`
 
+## 2b. dbt / SQL-model projects (Redshift, Snowflake, BigQuery, Postgres dbt or Dataform → Databricks)
+> **Status: proposed by Sunny Singh on 21 Dec 2026. Pending approval by the migration owner.** Use these values with the label "dbt rates v0 (pending owner approval)" in the chat INTERNAL block. Evidence: ENG-20 (hands-on dbt takeover, 131 models), ENG-21 (advisory sample review), ENG-22 (tool-led fixed fee, 198 models + 291 other objects). See `benchmarks/2026-12-dbt-migration-patterns.yaml`.
+
+dbt models are mostly SQL dialect changes inside a dbt project. They are not stored procedures. The C/R/U/V table in §2 overstates them by about 2× (ENG-20 backtest: 2,033 h modelled vs 900 h actual). dbt is **TBD in Genie Migrate** (`coverage.md`), so treat it as manual or tool-led unless go/geniemigrate says otherwise. The Redshift/Snowflake SQL inside the models may still go through Genie Migrate SQL conversion; if so, name it.
+
+**First pick the delivery pattern** (it comes from the delivery-model question, SKILL.md rule 33). Never mix two patterns on the same models.
+
+| Pattern | Who converts | Databricks hours (planning) | Evidence |
+|---|---|---|---|
+| **D1 Advisory sample review** | Partner or customer | Conversion strategy + playbook 8–12 h; review of a named sample at ≈1 h per model (sample 10–50); dbt-on-Databricks adapter/config, macros, incremental strategy guidance 4–8 h. The long tail is handled by escalation. | ENG-21 (sample of 50 dbt models in an 18-week programme), ENG-15 |
+| **D2 Tool-led conversion + FDE oversight** | Migration tool or partner (often a fixed fee, priced outside FDE hours) | FDE target design and conventions 16–24 h, plus ≈0.4 FDE h per object for parity-evidence review and CI/CD/testing support, plus PM per §1c when there are ≥ 3 parties. The tool or partner fee is a separate commercial line, never FDE hours. | ENG-22 (192 FDE h across ~490 objects) |
+| **D3 Hands-on conversion (squad)** | A hands-on squad: Databricks FDEs alone (**D3-DB**), or junior partner engineers working under FDE direction (**D3-DIRECTED**, the usual India pattern) | **Squad hours** per model, all-in (convert + unit test + data validation): **S 3 · M 6 · L 12 · VH 20 h**. Default dbt split **S 50 · M 35 · L 12 · VH 3** (bold assumption until the Analyzer grades it). Then add the §4 fixed lines: assessment 16 h, integration testing 15%, reconciliation framework 16–24 h, and orchestration only if it is in scope. **D3-DIRECTED split:** FDE hours = direction, design and review of **every** model (≈1 h per model, 0.5 h for S) plus the fixed lines that need a Databricks owner. Everything else is partner hands-on effort, shown as Partner rows or in `meta.other_delivery_hours`, never as FDE hours. | ENG-20: squad 900 h / 137 artifacts; FDE share 260 h (≈29%, ≈1.9 h per artifact) |
+
+D3 grading of a dbt model: S = select/rename/cast with ≤ 2 refs; M = joins, window functions, incremental merge; L = macros, Jinja loops, Redshift/Snowflake-specific functions, snapshots; VH = custom materialisations, UDFs, or Python models. dbt tests and assertions count as part of their model, not as separate objects, unless they are migrated as separate data-quality checks (ENG-22: 243 assertions).
+
+**Partial build already done (takeover / directed build):** count only the models that are **not yet signed off**, and split them into two groups.
+- **Never converted:** D3 all-in rates.
+- **Converted but not signed off:** review + fix + unit test + validate at §2 **R+U+V** rates: S 1.5 · M 3.5 · L 8 · VH 16 h (≈3.4 h per model on the default split). These are needed because the partner's unit tests can't be trusted (ENG-20: models reported "complete" without unit tests).
+
+Then add:
+- the retrofit of source changes made during the migration, at ≈1 h per changed model;
+- **multi-cycle UAT** (ENG-20: the plan's 1 day of UAT became several incremental cycles).
+
+**Show the squad as a range:** low = the partial-build split above; high = D3 all-in on every unsigned model. ENG-20 backtest: low 754 h (−16%), high 1,116 h (+24%), actual 900 h. The FDE share is sized separately, bottom-up (review every object ≈0.75 h + fixed rows): ENG-20 backtest 248 vs 260 FDE h (−5%).
+
 ## 3. Formula, per source × complexity bucket
 ```
 N          = object count in the bucket

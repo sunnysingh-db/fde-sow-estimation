@@ -1,4 +1,4 @@
-"""Sizing and commercial review card (v3.7) — fde-sow-estimation, SKILL.md §9.1.
+"""Sizing and commercial review card (v3.7; v3.9 adds a "partner hands-on (not FDE)" layer line) — fde-sow-estimation, SKILL.md §9.1.
 
 Deterministic Markdown card rendered from estimate.json BEFORE any .xlsx / .docx. The assistant shows it,
 the user changes drivers (not hours), and the approved revision is the only one the renderers accept (EST-GATE).
@@ -99,6 +99,10 @@ def card(m, prev=None, skill_dir=None, findings=None):
         if k in ("technical", "risk") or lay[k]["FDE"] or lay[k]["PM"]:
             L.append(f"| {names[k]} | {_h(lay[k]['FDE'])} | {_h(lay[k]['PM'])} | {_h(lay[k]['FDE'] + lay[k]['PM'])} |")
     L.append(f"| **Proposed allocation** | **{_h(tot['FDE'])}** | **{_h(tot['PM'])}** | **{_h(tot['FDE'] + tot['PM'])}** |")
+    ptot = sum(_rowh(r) for r in rows if r.get("resource") == "Partner" and r.get("effort") != "Conditional")
+    if ptot:  # v3.9: own layer line; never in FDE totals, scenarios or buffer
+        sold = bool(meta.get("partner_sold_by_databricks"))
+        L.append(f"| Partner hands-on (not FDE){' — sold by Databricks' if sold else ' — outside the Databricks fee'} | — | — | {_h(ptot)} |")
     lo, wk, hi = scenarios(m, pol)
     alloc = lay["technical"]["FDE"] + lay["risk"]["FDE"]
     L += ["", f"Engineering scenarios for technical FDE hours (not probabilities): favourable {_h(lo)} · working {_h(wk)} · adverse {_h(hi)}. "
@@ -140,6 +144,9 @@ def card(m, prev=None, skill_dir=None, findings=None):
     wp = [sum((r["weeks"][k] or 0) for r in rows if r.get("resource") == "PM") for k in range(nweeks)]
     L += ["", "**6. Weekly load vs capacity**", "", "| Week | " + " | ".join(f"W{k + 1}" for k in range(nweeks)) + " |", "|---|" + "---|" * nweeks,
           "| FDE h | " + " | ".join(_h(x) for x in wf) + " |", "| PM h | " + " | ".join(_h(x) for x in wp) + " |"]
+    wpa = [sum((r["weeks"][k] or 0) for r in rows if r.get("resource") == "Partner" and r.get("effort") != "Conditional") for k in range(nweeks)]
+    if any(wpa):
+        L.append("| Partner h (not FDE) | " + " | ".join(_h(x) for x in wpa) + " |")
     if cap:
         L.append("| Headroom | " + " | ".join(("**" + _h(cap - x) + "**") if x > cap else _h(cap - x) for x in wf) + " |")
     L += ["", "**7. Checks**", ""]
@@ -170,9 +177,10 @@ def delta(prev, cur, findings=None, skill_dir=None):
             L.append(f"| {k[1]} ({k[2]}) | {_h(x)} | {_h(y)} | {'+' if y > x else ''}{_h(y - x)} |")
     la, lb = ve.derive_layers(prev), ve.derive_layers(cur)
     for l in ve.LAYERS:
-        for r in ("FDE", "PM"):
-            if abs(la[l][r] - lb[l][r]) > 0.01:
-                L.append(f"| Layer {l} ({r}) | {_h(la[l][r])} | {_h(lb[l][r])} | {'+' if lb[l][r] > la[l][r] else ''}{_h(lb[l][r] - la[l][r])} |")
+        for r in ("FDE", "PM", "Partner"):
+            x_, y_ = la[l].get(r, 0.0), lb[l].get(r, 0.0)
+            if abs(x_ - y_) > 0.01:
+                L.append(f"| Layer {l} ({r}) | {_h(x_)} | {_h(y_)} | {'+' if y_ > x_ else ''}{_h(y_ - x_)} |")
     old = {(x["rule_id"], x["location"], x["message"]) for x in fp}
     new = [x for x in f if (x["rule_id"], x["location"], x["message"]) not in old and x["severity"] != "INFO"]
     ta, tb = sum(a.values()), sum(b.values())

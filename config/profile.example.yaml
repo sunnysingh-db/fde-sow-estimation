@@ -1,48 +1,76 @@
-# User / team configuration for fde-sow-estimation.
-# Do NOT put personal values in this file. At run time the skill asks the user for
-# anything marked "ask", or uses values the user gives (e.g. pasted at the start of a run).
-
+# User / team configuration for fde-sow-estimation. No personal values.
 user:
   role: ask              # FDE | PM | EM
   region_tier: india     # only India pricing is supported (pricing/rate-card-india.md)
-
 drive:
-  # outputs are local .docx/.xlsx files in the chat; Drive is read-only (no output folder needed)
-  scoping_folder: ask    # optional: where the user's past scoping sheets live
-  reference_sheet: ask   # optional: the user's reference scoping sheet ID
-
+  scoping_folder: ask    # optional prior scopes; Drive is read-only
+  reference_sheet: ask
 slack:
-  scoping_channels:      # searched for references and prior scoping; override per team
+  scoping_channels:
     - "#ai-fde-scoping-requests"
     - "#fde-scoping-request"
     - "#fdescope"
-  limitation_channels: auto   # discovered per feature (research-playbook §3)
-
+  limitation_channels: auto
 confluence_anchors:
   - "PS Scoping"
   - "FDE Playbook"
   - "Scoped projects"
-
 defaults:
   fde_count: 1
   delivery: remote
   buffer_pct: 15
-  pace_hours_per_week: from_archetype   # profiles/archetypes.md
-  pm: ask                               # none | partial | full; tier TPM | PM | Sr PM
-  scope_mode: ask                       # exhaustive | fit-to-ask
+  pace_hours_per_week: from_archetype
+  pm: ask
+  scope_mode: ask
   currency: USD
   success_credit_usd: 1
-
+  estimation_workflow: production
 assets:
-  # Shared, read-only locations for offline installs. Override per team or workspace; the skill reads these
-  # paths, never personal ones. For company-wide use, host them in a shared catalog volume readable by all users.
   python_docx_wheel: /Volumes/sunny_uc/skills/assets/wheels/python_docx-1.2.0-py3-none-any.whl
-  render_bundle: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-latest.zip
-
+  render_bundle: &bundle /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-4.0.0.zip
+  latest: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-latest.zip
 feedback:
-  # v3.7 (modules/feedback-loop.md). Shared Unity Catalog tables for the estimate ledger and close-outs.
-  # Shared default chosen by the skill owner (2026-12-20). Teams may override with their own catalog; users need
-  # SELECT + MODIFY on these tables (granted to account users). Set to ask to only print the records.
   ledger_table: sunny_uc.skills.estimate_ledger
   actuals_table: sunny_uc.skills.engagement_actuals
   policy: config/estimation-policy.json
+
+# 4.0.0 | 2026-12-25 | shared default by owner request after two field trials. No independent accuracy certification.
+production:
+  enabled_by_default: true
+  trigger: Every FDE scope, estimate, revision and SOW, without version prompts or opt-in. Keep Q/T output restrictions.
+  version: 4.0.0
+  render_bundle: *bundle
+  sha256: 962b6fef015173612c31f2c4d0bdaefee874015183c935f56fbd26dc64e42068
+  entrypoint: render/adaptive.py
+  procedure: |
+    Production is the adaptive RC2 workflow with uniform compact layout. Verify archive digest before extraction, then VERSION and all manifest entries in an isolated working directory. The latest alias is acceptable only at the identical digest. Never substitute the older standalone skill scripts, combine versions or fall back silently. Load benchmarks/mapping-internal.md separately via the skill reader into scratch only. Stop on missing prerequisites, validation or privacy failure. Never include private data in packages. Preserve all §1, §9, §10, specialist, SQL, approval and ledger rules. Use only needed modules including the complete migration method for even a partial migration. Never log tests as approvals.
+    Start timing before research. Extract source, page, ID, verbatim obligation, acceptance, driver, owner and confidence once. Reuse this inventory. Treat setup as decisions, not a questionnaire. Research applicable packs, same-pattern comparables, limitations and fallbacks first. Batch independent searches. Reuse evidence only for matching engagement, input digest, cutoff and version; invalidate affected evidence on change. Never cache across blind runs. Capture active, wait and elapsed seconds separately.
+    Triage evidence.json: sources (source keys), pattern_search, capabilities, migration boolean, gaps. Each gap needs key, source, fact, status (confirmed/missing/conflict/assumed); confirmed needs answer; assumed needs answer and accepted_by. Unresolved gaps need decision, impact, material and blocking booleans, swing (SQL low/high difference in hours, 0 when unquantified), 2–5 distinct options and recommended equal to one choice. Include ownership, partial, takeover, scope, pm, workspace, uc, duration, waves; add source, objects, target for migrations and specific material gaps. Derive wording from evidence, not templates. Run render/adaptive.py triage evidence.json --mode A. Present returned questions via askUserQuestions (≤5), allow corrections, record answers and repeat until resolved. Do not drop blockers. T/Q do not ask. Respect fast-path rules, record defaults as assumptions. Capture quantities, challenge, risks, independent expectation and approvals.
+    Build estimate.json with assemble_estimate. Add adaptive inside it. Prefix each activity with a stable unique token then space · space. Give actual component, build/advisory action, engineering quantity, production owner, sub-activities and measurable acceptance after exit:. Include adaptive.tasks keyed by token with role, hours, control (true only PM/buffer), feature, qty, unit, basis, customer-safe source. Include fixed and rate together only for linear components; no invented unit prices, no linearization of specialist methods. Keep approved specialist hours and safe descriptive basis. Include independent ids (formal), records (all), inventory (reference -> [verbatim text, reviewed support, approved task IDs separated by spaces]), components (non-control token -> approved feature). Freeze inventory and components before rendering. Map all formal IDs and narratives as adaptive.map arrays [reference, requirement, support, feature, comment, space-separated task tokens, owner, priority, description, acceptance, page, trace, ID or Narrative, scope disposition]. Support: Yes • built-in, Yes • custom build, Partial, No • not native, N/A • obligation. No links only for Excluded, Customer-owned or Unresolved. Require a source link or explicit rule trace per non-control task. Keep capability, acceptance and inclusion distinct. Verify unsupported Musts and every exclusion. Only customer-safe text in public workbook fields. No internal factors, benchmark identities or savings.
+    Include adaptive.discovery (resolved evidence), decisions, migration, estates, accelerators, accelerator_review, staffing_review, drivers, links, capacity, reviewed_scope (complete reviewed scoping Markdown). Empty arrays/objects only if inapplicable. Assess accelerators by workstream. Record source, target, stage, evidence, as_of (ISO), fit (applicable/manual/pilot), fallback, owner, validation. For estates add tasks, pilot, remaining, method, rebaseline; use coverage.yaml target keys, current evidence, no generic pricing or extra savings. Set beta_hours for migration revisions. Beta requires pilot or manual. Unconfirmed support means manual. Keep specialist references internal.
+    Drivers map keys to value and optional adverse. Links map task token to driver or parent task with optional multiplier and specialist flag. Never infer links by matching numbers. Supply PM/Partner weekly capacity when known. Review staffing by person and schedule dependencies. Run render/adaptive.py exposure estimate.json, check estimate.json and §9.1 review. Reconcile adaptive.sql_totals (FDE, PM, Partner) and sql_fee (number or null) to independent SQL before hashing.
+    For revisions read the workbook and reconcile(wb,private) with its matching private model before driver edits. Reconcile workbook changes explicitly. Without a matching model, use the approved workbook as system of record, recover evidence and rebuild/reconfirm the private inputs; never assume hidden data are sufficient. Run render/adaptive.py revise estimate.json --changes changed_driver_values.json --out new.json for linked quantities. Inspect impacted IDs, capacity and deltas. Refresh affected narratives, tier, PM, estate work, schedule, assumptions, scenarios and SOW terms from evidence. Revalidate, reconcile SQL, resolve and clear pending only after review, and reapprove. No approval transfer. Never cut effort to fit a date.
+    Deliver only on the exact approved snapshot: render/adaptive.py deliver estimate.json --out NEW_LOCAL_REVISION_FOLDER, adding --sow only for Mode F after SOW review. Verify status, content, seven visible sheets, fees, formulas, capacity, privacy and text fit. Do not reapply older sheet-spec layout code or post-process the workbook. Standard visible body rows 17 pt, wrapped rows add 14 pt per ordinary line, headers 21 pt minimum, titles 24 pt minimum for larger fonts, blank spacers 6 pt. Never truncate or hide text. Version requested files into chat outputs per §12; no private inputs, approvals or scripts. Stop on any mismatch.
+  evaluation: |
+    No accuracy claim from two trials, synthetic checks or known-answer replays. Track golden set, independent comparison, full latency and second review separately. Mode T: independent custodian, 30 disjoint pre-SOW packs including 15 migrations, three fresh sessions per case per version (control and rc2 scoring labels, record actual bundle hashes). Exclude same-customer evidence before research. Custodian locks adaptive.digest(run) before opening references. Score after all sessions close using render/adaptive.py score campaign.json. Campaign references keyed by case (migration, input_sha256, custodian, independent, hours and lists scope, assumptions, exclusions); runs (case, session, input_sha256, version, repeat 1–3, blind, hours, rubric lists, active seconds in seconds, revision_seconds); locks keyed by session. Independently verify cutoffs, timestamps, exclusion logs and comparability. Never auto-promote based on scorer output.
+
+# Explicit historical reproduction only. Never select these as default.
+legacy:
+  enabled_by_default: false
+  version: 3.9.0
+  render_bundle: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-3.9.0.zip
+  sha256: 64714a0e2b9c2ccacb41e00e838f4509a5d54779ad990647fc18c8d40ee21358
+  procedure: Use original 3.9 renderers with legacy workbook and approval rules only on explicit historical requests.
+rc2:
+  enabled_by_default: false
+  trigger: Explicit historical RC2 reproduction only; use production procedure with this pinned bundle and its original layout.
+  version: 4.0.0-rc2
+  render_bundle: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-4.0.0-rc2.zip
+  sha256: 0636d62b0feab6bdd444ef52125e5e56fb2277f484ddaec544f35ecca55d63ee
+  entrypoint: render/adaptive.py
+adaptive_pilot:
+  enabled_by_default: false
+  trigger: Explicit adaptive RC1 reproduction only, not combined with other adaptive versions.
+  helper: scripts/adaptive.py
+  procedure: |
+    Preserve research, migration, validation, SQL and review policies. Use the original 3.9.0 renderer. Load scripts/adaptive.py into scratch separately. For RC1 triage use a list of the gaps described above as the helper's only file argument; use confirmed/missing/conflict. Build the validated workbook with stable tokens. For the separate static review copy invoke the RC1 helper with the standalone adaptive spec, validated xlsx path and new review xlsx path in order. Reopen and verify every linked row, original schedule, formulas, coverage, privacy and scope. Never treat a pilot as approval or post-process a production workbook.

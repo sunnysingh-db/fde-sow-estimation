@@ -9,6 +9,8 @@ Usage:
   --mode F:    workbook is the system of record -> sizing rules are downgraded to WARNING
                (guardrails stay ERROR).  --strict: WARNINGs count as failures.
   --scope:     v3.5 scope model (default estimate.json["scope"]); SCOPE-* rules live in validate_scope.py.
+  v3.9:      Partner rows (resource "Partner") are partner hands-on hours under FDE direction: excluded from sized FDE,
+             buffer, MATH-CAP, MATH-WEEKS, MATH-FLOOR and CAL-BENCH. PARTNER-ROW (WARNING), PARTNER-LEAK (ERROR).
   v3.7:      EST-LAYER, EST-OVR, EST-GATE (ERROR on contradiction), EST-ASSUME, EST-EVID, EST-SAFE, DELIV-CAP,
              DELIV-EXIT (WARNING, pilot), EST-TIER-EDGE (INFO); thresholds in config/estimation-policy.json.
 Exit 0 when no ERROR (and no WARNING with --strict), else 1.
@@ -278,12 +280,21 @@ def check_structure(m):
     return out
 
 
-def _sizes(m, rows=None):
+def _sizes(m, rows=None, with_partner=False):
+    """(sized FDE, buffer, PM) hours; with_partner=True adds partner hours as a 4th value.
+    v3.9: Partner rows never count towards sized FDE, buffer or capacity (SKILL.md rule 33)."""
     rows = m.get("rows", []) if rows is None else rows
     sized = sum(sum(r.get("weeks", [])) for r in rows if r.get("resource") == "FDE" and r.get("effort") not in ("Buffer", "Conditional"))
-    buf = sum(sum(r.get("weeks", [])) for r in rows if r.get("effort") == "Buffer")
+    buf = sum(sum(r.get("weeks", [])) for r in rows if r.get("effort") == "Buffer" and r.get("resource") != "Partner")
     pm = sum(sum(r.get("weeks", [])) for r in rows if r.get("resource") == "PM")
+    if with_partner:
+        partner = sum(sum(r.get("weeks", [])) for r in rows if r.get("resource") == "Partner" and r.get("effort") != "Conditional")
+        return sized, buf, pm, partner
     return sized, buf, pm
+
+
+def _not_partner(rows):
+    return [r for r in rows if r.get("resource") != "Partner"]
 
 
 def _scale(m):
@@ -291,7 +302,7 @@ def _scale(m):
     rows = m.get("rows", [])
     ws = {r.get("workstream", "") for r in rows if r.get("resource") == "FDE" and r.get("effort") not in ("Buffer", "Conditional")}
     n = len(rows[0].get("weeks", [])) if rows else 0
-    span = max((k + 1 for k in range(n) if any((r["weeks"][k] or 0) for r in rows)), default=0)
+    span = max((k + 1 for k in range(n) if any((r["weeks"][k] or 0) for r in _not_partner(rows))), default=0)
     weeks = m.get("meta", {}).get("duration_weeks") or span
     return len(ws), weeks
 
@@ -335,7 +346,7 @@ def check_math(m):
         if tot > pace * fdes + 1e-6:
             out.append(_f("ERROR", "MATH-CAP", f"week {k+1}", f"FDE hours {tot:g} exceed capacity {pace*fdes:g} (pace {pace:g} x {fdes:g} FDE, max 40/FDE)",
                           "Spread hours over more weeks or add an FDE."))
-    bufs = [r for r in rows if r.get("effort") == "Buffer"]
+    bufs = [r for r in rows if r.get("effort") == "Buffer" and r.get("resource") != "Partner"]
     if len(bufs) != 1:
         out.append(_f("ERROR", "MATH-BUF", "rows[Buffer]", f"{len(bufs)} Buffer rows (exactly 1 required)", "Keep one Buffer row; fold Beta contingency into it."))
     sized, buf, pm = _sizes(m)
@@ -344,7 +355,7 @@ def check_math(m):
     if bufs and abs(buf - expect) > 1.0:
         out.append(_f("ERROR", "MATH-BUF", "rows[Buffer]", f"buffer {buf:g} h != 15% of sized FDE {sized:g} h (= {round(sized*0.15)}) + Beta contingency {beta:g}",
                       "Set Buffer = round(0.15 x sized FDE rows) + meta.beta_contingency_hours."))
-    last = max((k + 1 for k in range(n) if any((r["weeks"][k] or 0) for r in rows)), default=0)
+    last = max((k + 1 for k in range(n) if any((r["weeks"][k] or 0) for r in _not_partner(rows))), default=0)
     derived = math.ceil((sized + buf) / (pace * fdes)) if pace * fdes else 0
     if derived and abs(last - derived) > 1:
         out.append(_f("WARNING", "MATH-WEEKS", "rows[*].weeks", f"Gantt spans {last} weeks; formula gives {derived}",
@@ -621,6 +632,49 @@ def check_assurance(m, policy=None, skill_dir=None):
                               "Confirm the count with the customer; show it in 'What moves the estimate most'."))
     return out
 
+PARTNER_DIRECTION = re.compile(r"\b(?:under|with|per|subject to)\b[^.;]{0,40}\bFDE\b[^.;]{0,30}\b(?:direction|review|reviewed|guidance|supervision|oversight|sign-?off)\b"
+                               r"|\bFDE[- ](?:directed|reviewed|led|supervised)\b|\b(?:directed|reviewed|supervised) by (?:the )?FDEs?\b", re.I)
+PARTNER_BUILD = re.compile(r"\bpartner(?:'s)?(?:\s+[\w-]+){0,2}?\s+(?:build|builds|building|built|convert|converts|converting|converted|implement|implements|implementing|"
+                           r"develop|develops|developing|code|codes|coding|migrate|migrates|migrating|write|writes|writing)\b", re.I)
+
+
+def _families(r):
+    return {t.split("-")[0] for t in _traces(r) if "-" in t}
+
+
+def check_partner(m):
+    """v3.9 PARTNER-ROW (WARNING) and PARTNER-LEAK (ERROR): partner hands-on hours are Partner rows, never FDE hours."""
+    out, rows = [], m.get("rows", [])
+    fde_fams = set()
+    for r in rows:
+        if r.get("resource") == "FDE" and r.get("effort") != "Buffer":
+            fde_fams |= _families(r)
+    for i, r in enumerate(rows, 1):
+        res = r.get("resource")
+        if res == "Partner":
+            if not str(r.get("partner_role", "")).strip():
+                out.append(_f("WARNING", "PARTNER-ROW", f"rows[{i}].partner_role", "Partner row has no partner_role",
+                              "Set the partner's role as free text, e.g. 'Data Engineer (partner)'."))
+            if not PARTNER_DIRECTION.search(str(r.get("sub_activities", ""))):
+                out.append(_f("WARNING", "PARTNER-ROW", f"rows[{i}].sub_activities", "Partner row does not say it works under FDE direction/review",
+                              "Add e.g. 'under FDE direction and review' to Sub-activities."))
+            fams = _families(r)
+            if fams and not (fams & fde_fams):
+                out.append(_f("WARNING", "PARTNER-ROW", f"rows[{i}].trace", f"no FDE review row in trace family {sorted(fams)}",
+                              "Add an FDE review/direction row with the same MIG-/DE- trace family (modules/migration-genie.md §17.1a)."))
+            elif not fams:
+                out.append(_f("WARNING", "PARTNER-ROW", f"rows[{i}].trace", "Partner row has no rule-ID trace family",
+                              "Trace the row to the same MIG-/DE- family as its FDE review row."))
+        elif res == "FDE" and r.get("effort") != "Buffer":
+            hob = str(r.get("hands_on_by") or ((m.get("meta", {}).get("partner") or "Customer") if r.get("effort") == "Advisory" else "Databricks"))
+            txt = f"{r.get('activity', '')} {r.get('sub_activities', '')}"
+            mt = PARTNER_BUILD.search(txt)
+            if mt and hob.lower() == "databricks":
+                out.append(_f("ERROR", "PARTNER-LEAK", f"rows[{i}]", f"FDE row describes partner hands-on work ('{mt.group(0)}') but hands_on_by is Databricks",
+                              "Move the partner hands-on hours to a Partner row (resource: Partner) and keep only the FDE direction/review hours here; if this row only reviews partner work, set hands_on_by to the partner (SKILL.md rule 33)."))
+    return out
+
+
 def run(m, md_texts=None, skill_dir=None, mode=None, scope=None):
     skill_dir = skill_dir or os.path.dirname(HERE)
     md_texts = md_texts or {}
@@ -631,6 +685,14 @@ def run(m, md_texts=None, skill_dir=None, mode=None, scope=None):
         if not os.path.exists(os.path.join(skill_dir, rel)):
             f.append(_f("WARNING", "SETUP", rel, f"{rel} not found under {skill_dir}; {what} check skipped",
                         "Copy the skill data files next to render/ (render/README.md) or pass --skill-dir."))
+    if 'adaptive' in m:
+        import adaptive as candidate
+        try:
+            candidate.specialist(m);candidate.check_inventory(m['adaptive'])
+            md_texts=dict(md_texts,rc2=candidate.public_text(m['adaptive']))
+            if not load_customer_names(skill_dir):raise ValueError('Leak check requires private mapping')
+        except (ValueError,TypeError,KeyError,IndexError,AttributeError) as exc:
+            f.append(_f('ERROR','RC2','adaptive',str(exc),'Reconcile the independent evidence and task contract.'))
     f += check_guards(m, md_texts, load_customer_names(skill_dir))
     f += check_migration(m, md_texts, load_supported_sources(skill_dir))
     f += check_structure(m)
@@ -642,6 +704,7 @@ def run(m, md_texts=None, skill_dir=None, mode=None, scope=None):
     f += check_platform_and_volumetrics(m)
     f += _scope_checks(m, skill_dir, mode, scope)
     f += check_assurance(m, load_policy(skill_dir), skill_dir)
+    f += check_partner(m)
     if mode == "F":
         for x in f:
             if x["rule_id"] in SIZING_RULES and x["severity"] == "ERROR":

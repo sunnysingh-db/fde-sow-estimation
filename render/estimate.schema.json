@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "fde-sow-estimation estimate.json (v3 — backward compatible with v2: every new field is optional)",
+  "title": "fde-sow-estimation estimate.json (v3 \u2014 backward compatible with v2: every new field is optional)",
   "type": "object",
   "required": [
     "meta",
@@ -58,7 +58,7 @@
         },
         "region": {
           "type": "string",
-          "description": "india → India rate card; anything else → [regional rate card needed]"
+          "description": "india \u2192 India rate card; anything else \u2192 [regional rate card needed]"
         },
         "fde_count": {
           "type": "number",
@@ -103,7 +103,7 @@
           "items": {
             "type": "string"
           },
-          "description": "e.g. Amazon Redshift, Teradata — checked against coverage.md"
+          "description": "e.g. Amazon Redshift, Teradata \u2014 checked against coverage.md"
         },
         "beta_contingency_hours": {
           "type": "number",
@@ -111,7 +111,7 @@
         },
         "calibration_override_reason": {
           "type": "string",
-          "description": "Why the total sits outside ±30% of the benchmark median"
+          "description": "Why the total sits outside \u00b130% of the benchmark median"
         },
         "customer_group": {
           "type": "array",
@@ -177,6 +177,15 @@
               "type": "string"
             }
           }
+        },
+        "partner_sold_by_databricks": {
+          "type": "boolean",
+          "default": false,
+          "description": "v3.9: true when Databricks sells the partner hours (they enter the Databricks total and SOW resources table)"
+        },
+        "partner_rate_source": {
+          "type": "string",
+          "description": "v3.9 where the partner rate came from (internal)"
         }
       }
     },
@@ -222,8 +231,10 @@
           "resource": {
             "enum": [
               "FDE",
-              "PM"
-            ]
+              "PM",
+              "Partner"
+            ],
+            "description": "v3.9: Partner = partner engineers doing hands-on work under FDE direction; never counted as FDE hours, buffer or capacity"
           },
           "ownership": {
             "type": "string",
@@ -306,6 +317,18 @@
                 "type": "number"
               }
             }
+          },
+          "partner_role": {
+            "type": "string",
+            "description": "v3.9 free-text partner role for Partner rows, e.g. 'Data Engineer (partner)'; must not contain 'RSA' (GUARD-TERM)"
+          },
+          "sold_by": {
+            "enum": [
+              "databricks",
+              "partner"
+            ],
+            "default": "partner",
+            "description": "v3.9 Partner rows: who contracts the partner hours (default partner = outside the Databricks fee)"
           }
         }
       }
@@ -318,6 +341,13 @@
         },
         "PM": {
           "type": "number"
+        },
+        "Partner": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "v3.9 partner hourly rate; null renders as '[partner rate]'"
         }
       }
     },
@@ -583,6 +613,65 @@
         },
         "snapshot_sha256": {
           "type": "string"
+        }
+      }
+    },
+    "adaptive": {
+      "type": "object",
+      "required": [
+        "tasks",
+        "inventory",
+        "ids",
+        "records",
+        "map",
+        "components",
+        "migration",
+        "drivers",
+        "estates",
+        "accelerators",
+        "decisions"
+      ],
+      "properties": {
+        "tasks": {
+          "type": "object"
+        },
+        "inventory": {
+          "type": "object"
+        },
+        "components": {
+          "type": "object"
+        },
+        "drivers": {
+          "type": "object"
+        },
+        "decisions": {
+          "type": "object"
+        },
+        "migration": {
+          "type": "boolean"
+        },
+        "records": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ids": {
+          "type": "array",
+          "uniqueItems": true
+        },
+        "map": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 14,
+            "maxItems": 14
+          }
+        },
+        "estates": {
+          "type": "array"
+        },
+        "accelerators": {
+          "type": "array"
         }
       }
     }

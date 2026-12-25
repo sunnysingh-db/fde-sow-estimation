@@ -12,7 +12,7 @@ REQUIRED_META = ["customer", "use_case", "version"]
 ROW_KEYS = ["workstream", "phase", "activity", "sub_activities", "deliverable",
             "effort", "resource", "trace", "weeks"]
 EFFORTS = {"Advisory", "Hands-on", "Conditional", "Buffer"}
-RESOURCES = {"FDE", "PM"}
+RESOURCES = {"FDE", "PM", "Partner"}  # v3.9: Partner = partner hands-on hours under FDE direction (never FDE hours)
 BANNED = re.compile(r"\bRSA\b|Resident Solutions? Architect", re.I)
 
 
@@ -73,6 +73,7 @@ def totals(m):
     rows = m["rows"]
     fde = sum(row_hours(r) for r in rows if r["resource"] == "FDE")
     pm = sum(row_hours(r) for r in rows if r["resource"] == "PM")
+    partner = sum(row_hours(r) for r in rows if r["resource"] == "Partner")
     nweeks = len(rows[0]["weeks"])
     last = 0
     for wk in range(nweeks):
@@ -81,8 +82,30 @@ def totals(m):
     rates = m.get("rates", {})
     india = str(m.get("meta", {}).get("region", "india")).lower() == "india"
     cost = (fde * float(rates.get("FDE", 0) or 0) + pm * float(rates.get("PM", 0) or 0)) if india else None
-    return {"fde_hours": round(fde, 2), "pm_hours": round(pm, 2),
-            "total_hours": round(fde + pm, 2), "weeks": last, "cost": round(cost, 2) if cost is not None else None}
+    sold = bool(m.get("meta", {}).get("partner_sold_by_databricks"))
+    if cost is not None and sold and partner and isinstance(rates.get("Partner"), (int, float)):
+        cost += partner * float(rates["Partner"])
+    out = {"fde_hours": round(fde, 2), "pm_hours": round(pm, 2),
+           "total_hours": round(fde + pm, 2), "weeks": last, "cost": round(cost, 2) if cost is not None else None}
+    if partner:  # v3.9 keys only when Partner rows exist
+        out.update({"partner_hours": round(partner, 2), "partner_sold_by_databricks": sold,
+                    "databricks_total_hours": round(fde + pm + (partner if sold else 0), 2),
+                    "programme_hours": round(fde + pm + partner, 2)})
+    return out
+
+
+def _partner_label(r):
+    role = str(r.get("partner_role") or "Partner engineer").strip()
+    return role if role.lower().endswith("(partner)") else f"{role} (partner)"
+
+
+def _partner_roles(rows):
+    """[(label, hours)] per distinct partner role, in row order (v3.9)."""
+    out = {}
+    for r in rows:
+        if r.get("resource") == "Partner":
+            out[_partner_label(r)] = out.get(_partner_label(r), 0) + row_hours(r)
+    return list(out.items())
 
 
 # ---------------------------------------------------------------- SOW DOCX renderer
@@ -136,13 +159,16 @@ def sections(m):
     head = ["Workstream / Phase", "Activities/tasks", "Sub-activities", "Deliverables"] + (["Hours"] if per_row else [])
     body = []
     for r in rows:
-        line = [f"{r['workstream']} / {r['phase']}", r["activity"], r["sub_activities"], r["deliverable"]]
+        sub_ = f"{_partner_label(r)} — {r['sub_activities']}" if r["resource"] == "Partner" else r["sub_activities"]
+        line = [f"{r['workstream']} / {r['phase']}", r["activity"], sub_, r["deliverable"]]
         if per_row: line.append(f"{row_hours(r):g} ({r['resource']})")
         body.append(line)
-    tot = ["Total", "", "", ""] + ([f"FDE {t['fde_hours']:g} · PM {t['pm_hours']:g}"] if per_row else [])
+    ptxt = f" · Partner {t['partner_hours']:g}" if t.get("partner_hours") else ""
+    tot = ["Total", "", "", ""] + ([f"FDE {t['fde_hours']:g} · PM {t['pm_hours']:g}{ptxt}"] if per_row else [])
     out.append(("table", {"head": head, "rows": body, "total": tot}))
     if not per_row:
-        out.append(("p", f"Total effort: FDE {t['fde_hours']:g} hours; PM {t['pm_hours']:g} hours."))
+        out.append(("p", f"Total effort: FDE {t['fde_hours']:g} hours; PM {t['pm_hours']:g} hours"
+                    + (f"; Partner hands-on {t['partner_hours']:g} hours (not FDE hours)." if ptxt else ".")))
     if m.get("conditional_rows"):
         out.append(("h", "Conditional activities (subject to trigger)"))
         out.append(("table", {"head": ["Activity", "Trigger", "Indicative FDE hours"],
@@ -164,8 +190,16 @@ def sections(m):
     res = [["Forward Deployed Engineer (FDE)", "Architecture, solutioning, delivery guidance and build support", str(meta.get("fde_count", 1)), f"{t['fde_hours']:g}"]]
     if t["pm_hours"]:
         res.append(["Databricks Project Manager / TPM", "Coordination, tracking of hours, risks and escalations", "1", f"{t['pm_hours']:g}"])
+    sold = bool(t.get("partner_sold_by_databricks"))
+    proles = _partner_roles(rows)
+    if sold:  # v3.9: partner hours sold by Databricks appear as their own resource line, never as FDE hours
+        for lab, hrs in proles:
+            res.append([f"{lab.removesuffix(' (partner)')} (partner resources under FDE direction)",
+                        "Hands-on build under FDE direction and review", "[n]", f"{hrs:g}"])
+    n_res = int(meta.get('fde_count', 1)) + (1 if t['pm_hours'] else 0)
     out.append(("table", {"head": ["Profile", "Role", "No. of Resources", "Available Hours"], "rows": res,
-                          "total": ["Total Resources", "", str(int(meta.get('fde_count', 1)) + (1 if t['pm_hours'] else 0)), f"{t['total_hours']:g}"]}))
+                          "total": ["Total Resources", "", str(n_res) + (" + partner" if sold and proles else ""),
+                                    f"{t.get('databricks_total_hours', t['total_hours']):g}"]}))
     out.append(("h", "Assumptions"))
     asm = list(m.get("assumptions", []))
     for s in STD_ASM:
@@ -183,26 +217,46 @@ def sections(m):
     out.append(("bullets", m.get("prerequisites") or ["Databricks workspace deployed with access for Databricks personnel.", "Cloud storage provisioned and source connectivity configured.", "Code artifacts in scope made available."]))
     out.append(("sub", "Databricks to provide:"))
     out.append(("bullets", m.get("databricks_provides") or ["Forward Deployed Engineer and, as needed, other Databricks SMEs.", "Engagement of Databricks engineering or product teams for technical blockers."]))
-    out.append(("sub", "Customer to provide:"))
-    out.append(("bullets", m.get("customer_provides") or ["Technical, business and domain experts on demand.", "A Customer project lead and executive sponsorship.", "Access to environment, data and artifacts."]))
+    cp = list(m.get("customer_provides") or ["Technical, business and domain experts on demand.", "A Customer project lead and executive sponsorship.", "Access to environment, data and artifacts."])
+    if t.get("partner_hours") and not sold:  # v3.9: partner effort named, outside the Databricks fee
+        pn = meta.get("partner") if str(meta.get("partner", "")).lower() not in ("", "none", "n/a") else "The partner"
+        cp.append(f"{pn} provides {t['partner_hours']:g} hours of hands-on build effort ({', '.join(l for l, _ in proles)}) "
+                  "under Databricks FDE direction and review; these hours are contracted by the partner and are outside the Databricks fee.")
+    out.append(("sub", "Customer / Partner to provide:" if t.get("partner_hours") and not sold else "Customer to provide:"))
+    out.append(("bullets", cp))
     out.append(("h", "Fees and Expenses"))
     def money(x): return f"{x:,.2f}"
     if india:
         fr = [["FDE", money(float(rates.get("FDE", 0))), f"{t['fde_hours']:g}", money(t['fde_hours'] * float(rates.get('FDE', 0)))]]
         if t["pm_hours"]:
             fr.append(["PM", money(float(rates.get("PM", 0))), f"{t['pm_hours']:g}", money(t['pm_hours'] * float(rates.get('PM', 0)))])
-        ftot = ["Total", "", f"{t['total_hours']:g}", money(t["cost"])]
+        if sold and t.get("partner_hours"):
+            pr = rates.get("Partner")
+            prt = isinstance(pr, (int, float))
+            fr.append(["Partner (sold by Databricks)", money(float(pr)) if prt else "[partner rate]", f"{t['partner_hours']:g}",
+                       money(t["partner_hours"] * float(pr)) if prt else "[tbd]"])
+        ftot = ["Total", "", f"{t.get('databricks_total_hours', t['total_hours']):g}", money(t["cost"])]
     else:
         fr = [["FDE", "[regional rate card needed]", f"{t['fde_hours']:g}", "[tbd]"]]
         if t["pm_hours"]: fr.append(["PM", "[regional rate card needed]", f"{t['pm_hours']:g}", "[tbd]"])
-        ftot = ["Total", "", f"{t['total_hours']:g}", "[tbd]"]
+        if sold and t.get("partner_hours"): fr.append(["Partner (sold by Databricks)", "[partner rate]", f"{t['partner_hours']:g}", "[tbd]"])
+        ftot = ["Total", "", f"{t.get('databricks_total_hours', t['total_hours']):g}", "[tbd]"]
     out.append(("table", {"head": ["Role", "Rate (per hour, USD)", "Hours", "Fees (USD)"], "rows": fr, "total": ftot}))
     out.append(("p", sow.get("fees_sentence") or "Fees are invoiced as per the Order. If further complexities or new requirements are uncovered, the Change Control Process applies. Travel and living expenses, if on-site work is requested, are reimbursed at actuals as per Customer policy."))
+    if 'adaptive' in m:
+        from adaptive import summary
+        out.insert(1,('p',summary(m)))
+        out.insert(1,('note','WORKING DRAFT — NOT FOR SIGNATURE'))
+        out.append(('h','Component scope and acceptance'))
+        for r in rows:
+            t=m['adaptive']['tasks'][r['activity'].split(' · ')[0]]
+            if not t.get('control'):
+                out.append(('p',f"{r['activity']} | {t['feature']} | {t['qty']} × {t['unit']} | {r['resource']} | {t['hours']} h | {r['deliverable']}"))
     out.append(("signature", cust))
     return out
 
 # ---------------------------------------------------------------- Consulting-grade Gantt visual (matplotlib, deterministic)
-PALETTE = {"Hands-on": "#1B3139", "Advisory": "#00A972", "Conditional": "#8BCAE7", "Buffer": "#B9C3C7", "PM": "#FFAB00",
+PALETTE = {"Hands-on": "#1B3139", "Advisory": "#00A972", "Conditional": "#8BCAE7", "Buffer": "#B9C3C7", "PM": "#FFAB00", "Partner": "#7BC47F",
            "accent": "#FF3621", "ink": "#1B3139", "muted": "#6B7A80", "band": "#F4F6F7", "grid": "#E3E8EA"}
 
 
@@ -259,7 +313,7 @@ def gantt_png(m, path, dpi=200):
                     ha="left", va="center", fontsize=7.5, fontweight="bold", color=PALETTE["accent"])
     # bars
     for i, r in enumerate(rows):
-        colr = PALETTE["PM"] if r["resource"] == "PM" else PALETTE.get(r["effort"], PALETTE["Hands-on"])
+        colr = PALETTE["PM"] if r["resource"] == "PM" else (PALETTE["Partner"] if r["resource"] == "Partner" else PALETTE.get(r["effort"], PALETTE["Hands-on"]))
         for s, e, hrs in _runs(r["weeks"]):
             x0, wdt = s + 0.08, (e - s + 1) - 0.16
             box = FancyBboxPatch((x0, i - 0.30), wdt, 0.60, boxstyle="round,pad=0,rounding_size=0.18",
@@ -269,7 +323,7 @@ def gantt_png(m, path, dpi=200):
                 box.set_linestyle("--"); box.set_edgecolor(PALETTE["ink"]); box.set_linewidth(1)
             ax.add_patch(box)
             label = f"{hrs:g} h"
-            light = r["effort"] in ("Buffer", "Conditional") or r["resource"] == "PM"
+            light = r["effort"] in ("Buffer", "Conditional") or r["resource"] in ("PM", "Partner")
             if wdt >= 0.9:
                 ax.text(x0 + wdt / 2, i, label, ha="center", va="center", fontsize=8, fontweight="bold",
                         color=PALETTE["ink"] if light else "white", zorder=4)
@@ -305,11 +359,14 @@ def gantt_png(m, path, dpi=200):
     xs = [k + 0.5 for k in range(n)]
     ax2.bar(xs, fde_w, width=0.62, color=PALETTE["Hands-on"], zorder=3, label="FDE hours")
     ax2.bar(xs, pm_w, width=0.62, bottom=fde_w, color=PALETTE["PM"], zorder=3, label="PM hours")
+    pa_w = [sum((r["weeks"][k] or 0) for r in rows if r["resource"] == "Partner") for k in range(n)]
+    if any(pa_w):  # v3.9: partner hands-on stacked on top; the capacity line stays FDE-only
+        ax2.bar(xs, pa_w, width=0.62, bottom=[a + b for a, b in zip(fde_w, pm_w)], color=PALETTE["Partner"], zorder=3, label="Partner hours")
     ax2.axhline(pace * fdes, color=PALETTE["accent"], lw=1.2, ls="--", zorder=4)
-    for x, f, p in zip(xs, fde_w, pm_w):
-        if f + p:
-            ax2.text(x, f + p + 0.8, f"{f + p:g}", ha="center", va="bottom", fontsize=7, color=PALETTE["muted"])
-    ax2.set_ylim(0, max(max(a + b for a, b in zip(fde_w, pm_w)), pace * fdes) * 1.28)
+    for x, f, p, q in zip(xs, fde_w, pm_w, pa_w):
+        if f + p + q:
+            ax2.text(x, f + p + q + 0.8, f"{f + p + q:g}", ha="center", va="bottom", fontsize=7, color=PALETTE["muted"])
+    ax2.set_ylim(0, max(max(a + b + c for a, b, c in zip(fde_w, pm_w, pa_w)), pace * fdes) * 1.28)
     ax2.set_ylabel("Hours / week", fontsize=8, color=PALETTE["muted"])
     ax2.tick_params(axis="y", labelsize=7.5, colors=PALETTE["muted"], length=0)
     ax2.tick_params(axis="x", labelsize=8, colors=PALETTE["muted"], length=0)
@@ -322,9 +379,10 @@ def gantt_png(m, path, dpi=200):
     # legend
     handles = [Patch(fc=PALETTE["Hands-on"], label="Hands-on (FDE)"), Patch(fc=PALETTE["Advisory"], label="Advisory (FDE)"),
                Patch(fc=PALETTE["Buffer"], hatch="////", label="Buffer 15%"), Patch(fc=PALETTE["PM"], label="Project management"),
+               *([Patch(fc=PALETTE["Partner"], label="Partner hands-on (not FDE)")] if any(pa_w) else []),
                Line2D([], [], marker="D", ls="none", color=PALETTE["accent"], markeredgecolor="white", label="Workstream milestone"),
                Line2D([], [], ls="--", color=PALETTE["accent"], label=f"FDE capacity {pace * fdes:g} h/wk")]
-    fig.legend(handles=handles, loc="lower center", ncol=6, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.0))
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.0))
     fig.savefig(path, dpi=dpi, facecolor="white")
     plt.close(fig)
     return path

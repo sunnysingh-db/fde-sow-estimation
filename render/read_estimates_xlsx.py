@@ -7,9 +7,11 @@ Usage:  python read_estimates_xlsx.py "<...>_FDE_Estimates_v<N>.xlsx" estimate.j
 Reads the visible tabs (Estimation rows and weekly hours, Assumptions & OOS, Volumetric, Pricing rates) as the user
 left them, plus the hidden "_meta" tab written by build_estimates_xlsx.py (meta, sow, objective, deliverables...).
 Edited rows, hours, assumptions and exclusions win over _meta. Needs openpyxl for .xlsx input only.
+v3.9: reads Partner rows (Resource = Partner; '<role> (partner) — ' prefix in Sub-activities) and the Pricing Partner rate;
+layouts 3.5, 3.6 and 3.7 are all read by header name.
 Prints a JSON report with totals so they can be checked against SQL before rendering the SOW.
 """
-import json, sys
+import json, re, sys
 
 
 def _txt(v):
@@ -57,7 +59,7 @@ def read(path, values=None):
         wb = _Book(values)
     else:
         from openpyxl import load_workbook
-        wb = load_workbook(path, data_only=False)
+        wb = path if hasattr(path, "sheetnames") else load_workbook(path, data_only=False)
     m = {}
     if "_meta" in wb.sheetnames:
         try:
@@ -107,6 +109,25 @@ def read(path, values=None):
     for row in rows:
         if row["activity"] in tags:
             row["scenarios"] = tags[row["activity"]]
+    # v3.9 Partner rows: Sub-activities carry '<role> (partner) — ' (the workbook wins); _meta restores sold_by and the original effort
+    pmeta = {a: (role, sold, eff) for a, role, sold, eff in (m.pop("partner_rows", None) or [])}
+    for row in rows:
+        if row["resource"] != "Partner":
+            continue
+        role, sold, eff = pmeta.get(row["activity"], (None, "partner", None))
+        sub = row["sub_activities"]
+        mt = re.match(r"^(.*?)\s*\(partner\)\s+—\s+(.*)$", sub, re.S)
+        if mt:
+            cell_role, row["sub_activities"] = mt.group(1).strip(), mt.group(2).strip()
+            if not role or role.strip().lower().removesuffix("(partner)").strip() != cell_role.lower():
+                role = cell_role
+        if role:
+            row["partner_role"] = role
+        row["sold_by"] = sold or "partner"
+        if eff and row["effort"] == "Hands-on" and eff != "Conditional":
+            row["effort"] = eff
+        if row.get("ownership") == "Partner" and pmeta:
+            row.pop("ownership")  # default written by the builder for Partner rows
     m["rows"] = rows
     # Assumptions & OOS
     ao = wb["Assumptions & OOS"]
@@ -137,18 +158,26 @@ def read(path, values=None):
     # Pricing rates
     if "Pricing" in wb.sheetnames:
         ps = wb["Pricing"]; rates = {}
-        for rr in range(2, 4):
+        prate = m.pop("partner_rate", "__absent__")
+        for rr in range(2, 5):
             role, rate = _txt(ps.cell(rr, 1).value), ps.cell(rr, 2).value
             try:
                 if role in ("FDE", "PM") and rate not in (None, ""):
                     rates[role] = _num(rate)
+                elif role.startswith("Partner"):  # v3.9 Partner rate row (row 4); '[partner rate]' = null
+                    rates["Partner"] = None if isinstance(rate, str) and rate.strip().startswith("[") else (_num(rate) if rate not in (None, "") else None)
             except ValueError:
                 pass
+        if "Partner" not in rates and prate != "__absent__":
+            rates["Partner"] = prate
         if rates: m["rates"] = rates
-    m.pop("layout_version", None)  # 3.6 marker; 3.5 workbooks have none (both layouts are read by header name)
+    m.pop("layout_version", None)  # 3.6 / 3.7 marker; 3.5 workbooks have none (all layouts are read by header name)
     m.setdefault("meta", {})
     if not m.get("deliverables"):
         m["deliverables"] = [x["deliverable"] for x in rows if x["deliverable"] and x["effort"] != "Buffer" and x["resource"] == "FDE"]
+    if values is None:
+        from adaptive import restore
+        restore(wb,m)
     return m, warnings
 
 
@@ -163,7 +192,9 @@ def main(xlsx_path, out_json, values_path=None):
         json.dump(m, f, indent=2, ensure_ascii=False)
     fde = sum(sum(r["weeks"]) for r in m["rows"] if r["resource"] == "FDE")
     pm = sum(sum(r["weeks"]) for r in m["rows"] if r["resource"] == "PM")
+    partner = sum(sum(r["weeks"]) for r in m["rows"] if r["resource"] == "Partner")
     print(json.dumps({"status": "ok", "file": out_json, "rows": len(m["rows"]), "fde_hours": fde, "pm_hours": pm,
+                      **({"partner_hours": partner} if partner else {}),
                       "has_meta": bool(m.get("meta")), "warnings": warnings}, indent=2))
     return 0
 

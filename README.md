@@ -1,6 +1,6 @@
 # 📐 fde-sow-estimation
 
-> **From a customer email to a signed-off SOW, with every hour traceable.**
+> **From a customer email to a reviewable SOW draft, with every hour traceable.**
 > A Databricks Genie skill that scopes Forward Deployed Engineering (FDE) engagements, sizes them from benchmarks and rules (not gut feel), and produces customer-ready files.
 
 | | |
@@ -8,7 +8,7 @@
 | 👥 **For** | Any FDE, PM or EM in India scoping a Databricks engagement |
 | 🤖 **Runs in** | Genie One, Genie Code, Genie Agents |
 | 📦 **Source of truth** | Unity Catalog skill `sunny_uc.skills.fde-sow-estimation` |
-| 🏷️ **This repo** | v3.7.2 export (20 Dec 2026) · see Versions below |
+| 🏷️ **This repo** | v4.0.0 public export (25 Dec 2026) · see Versions below |
 | 📄 **Produces** | Scoping doc `.docx` · Estimates workbook `.xlsx` · SOW `.docx` |
 
 ---
@@ -17,9 +17,9 @@
 
 1. 💬 Open **Genie One** (recommended, files appear as downloads in the chat) or Genie Code.
 2. Say **`fde sow`**, **`scope this`** or **`ps sow`** and paste or attach the customer email, notes, RFP or Drive link.
-3. ✅ Answer the one-message **setup** (or reply `assume`).
-4. 🎯 Reply to the **strawman + Top-5 questions** (e.g. `1=advisory, 3=2 envs, rest=default`).
-5. 👍 **Approve** the solution and delivery approach.
+3. ✅ Review the requirements, delivery model and sizing assumptions extracted from the evidence.
+4. 🎯 Resolve material gaps in groups of up to five questions. No version prompt is needed.
+5. 👍 Approve the solution and delivery approach, then review the sizing snapshot. Ask for the SOW in the same request or later.
 6. 📥 Download `<Customer>_<UseCase>_FDE_Scoping_v1.docx` and `<Customer>_<UseCase>_FDE_Estimates_v1.xlsx`.
 7. 📝 Later: edit the workbook if needed, re-upload it and say **`generate SOW`**.
 
@@ -53,7 +53,7 @@ flowchart TD
     E --> F[🧩 4. Archetype + domain packs]
     F --> G[📚 5-6. History + benchmarks + research]
     G --> H[🗺️ 7. Features · architecture · limitations]
-    H --> I[🎯 8. Strawman card + Top-5 hour-swing questions]
+    H --> I[🎯 8. Strawman + adaptive questions]
     I --> J{👍 9. Solution and delivery<br/>approved?}
     J -- no, iterate --> H
     J -- yes --> K[🧮 10. Estimate in SQL<br/>rows · buffer · PM · weeks · scenarios · calibration]
@@ -63,7 +63,7 @@ flowchart TD
     N --> O[📝 Mode F: SOW .docx]
 ```
 
-**🚦 Two human gates:** nothing is sized before the **Top-5 triage**, and no hours or files are committed before the **solution approval**. Since 3.7, a **sizing review card** (layers, scenarios, assumptions, capacity) is approved as a fingerprinted snapshot before any file is rendered.
+**🚦 Review gates:** Confirm the solution and delivery model, then review effort, assumptions and weekly capacity. The renderer ties the workbook and requested documents to the same approved snapshot. Revisions require a fresh review. See §9.1 for direct file requests.
 
 ---
 
@@ -112,6 +112,7 @@ flowchart LR
 | 🛠️ **A3** Hands-on POC / build | build, MVP, implement | 90–1,000+ | 40 |
 | 🚚 **A4** Migration | legacy code / ETL / cross-cloud | per `migration/` | 17–40 |
 | 🔁 **A5** Subscription / retainer | N months, days per week, squad | per contract | per contract |
+| **A6** Programme advisory | Partner-led design authority across waves | duration and workstreams | per programme |
 
 ### 2️⃣ Domain packs → mandatory rows (each with a rule ID)
 
@@ -120,12 +121,13 @@ flowchart LR
 ### 3️⃣ The maths (always in SQL)
 
 ```
-Row hours   = heuristic baseline × archetype factor × repeat curve (100 → 85 → 60 → 45 → 30%)
+Row hours   = component quantity × unit effort + fixed effort when linear; otherwise use the applicable tier or specialist method
+Partner     = separate hours and capacity, not FDE effort
 Buffer      = one row, 15% of sized FDE rows (+ migration Beta contingency)
 PM          = separate role row (none / partial / full)
 Weeks       = (FDE rows + buffer) ÷ (pace × FDE count), ≤ 40 h per FDE per week
 Calibration = within ±30% of the median of ≥ 3 comparable benchmarks, or explain why
-Scenarios   = A Guardrailed MVP · B Recommended (drives workbook) · C Full / accelerated
+Scenarios   = A Guardrailed MVP · B Recommended (drives workbook) · C Full scope (acceleration is a staffing variant)
 ```
 
 ---
@@ -158,10 +160,10 @@ Scenarios   = A Guardrailed MVP · B Recommended (drives workbook) · C Full / a
 | File | Contents |
 |---|---|
 | 📘 **Scoping doc** `.docx` | Context, requirements, architecture, delivery approach, scenarios, quantified details, assumptions, OOS, risks, internal estimation basis (remove before sharing) |
-| 📗 **Estimates workbook** `.xlsx` | Tabs: Assumptions & OOS · Estimation · Gantt Chart · Volumetric · Pricing · hidden `_meta`. Live formulas. **System of record:** edit and re-upload it |
+| 📗 **Estimates workbook** `.xlsx` | Seven visible tabs: Overview · Assumptions & OOS · Estimation · Gantt Chart · Volumetric · Pricing · RFP capability map. Hidden `_meta` and live formulas. Single-line body rows use 17 pt, headers start at 21 pt and longer text wraps. **System of record:** edit and re-upload it |
 | 📕 **SOW** `.docx` | Databricks standard structure, logo, Gantt and roadmap figure, conditional rows; built from the (edited) workbook |
 
-🔁 **Round trip:** workbook → `read_estimates_xlsx.py` → `estimate.json` → `build_sow_docx.py` → SOW. Your edits to the workbook flow into the SOW.
+🔁 **Round trip:** reconcile the workbook with its private model, review changes and approve the new snapshot. `render/adaptive.py` coordinates validation, delivery and readback. SOWs are working drafts, not ready for signature.
 
 ---
 
@@ -176,7 +178,7 @@ Scenarios   = A Guardrailed MVP · B Recommended (drives workbook) · C Full / a
 │   ├── sheet-spec.md           building estimate.json
 │   ├── sow-builder.md          Mode F
 │   └── discovery-bank.md       Modes B/C, "deep interview"
-├── profiles/archetypes.md   🎭 A1–A5 sizing models, pace, PM defaults
+├── profiles/archetypes.md   🎭 A1–A6 sizing models, pace, PM defaults
 ├── packs/domain-packs.md    📦 mandatory rows per domain (rule IDs)
 ├── benchmarks/              📏 past engagements (*.yaml) · mapping-internal.md (🔒 internal, not published here)
 ├── references/              📚 hour heuristics · feature catalog · research playbook · questions
@@ -213,8 +215,8 @@ The run starts with a status line, e.g. `Connectors: Drive ✅ · Gmail ✅ · S
 * 🧪 **Unit tests:**
 
 ```bash
-pip install openpyxl
-python -m unittest tests.test_validate_scope tests.test_validate_estimate tests.test_assurance -v
+python -m pip install pytest openpyxl python-docx PyYAML
+python -m pytest -q -rs tests
 ```
 
 ---
@@ -234,7 +236,10 @@ python -m unittest tests.test_validate_scope tests.test_validate_estimate tests.
 
 | Version | Highlights |
 |---|---|
-| **3.7.2** *(this repo)* | Sizing review card + approval snapshot, technical / risk / floor / negotiated hour layers, assurance rules (EST-*, DELIV-CAP/EXIT), estimate ledger and close-out records in `sunny_uc.skills`, Databricks capability column |
+| **4.0.0** *(this repo)* | Adaptive estimates and SOWs by default, component sizing, linked revisions, one capability map and compact seven-tab layout |
+| 3.9.x | Separate partner hours, commercial ownership and workbook round trips |
+| 3.8.x | Same-pattern research, takeover checks and migration delivery models |
+| 3.7.2 | Sizing review card + approval snapshot, technical / risk / floor / negotiated hour layers, assurance rules (EST-*, DELIV-CAP/EXIT), estimate ledger and close-out records in `sunny_uc.skills`, Databricks capability column |
 | 3.6.0 | Reusable for any customer (no hardcoded estimates), new Overview tab layout, row-writing standard |
 | 3.5.0 / 3.3.0 | Scope model and scope validator, volume tiers, render bundle |
 | 3.2.1 | A6 Programme advisory archetype, `MATH-FLOOR`, scale-matched benchmarks, offline python-docx install |
@@ -242,7 +247,7 @@ python -m unittest tests.test_validate_scope tests.test_validate_estimate tests.
 | 3.0.0 | Lean orchestrator + modules, stdlib validator, strawman + Top-5 triage, Good/Better/Best scenarios |
 | 2.x | Files only (no Google Docs), renderers, benchmarks, clause library, India rate card |
 
-> ℹ️ This repo matches the UC skill at 3.7.2, except two internal-only files that are not published: `benchmarks/mapping-internal.md` and `migration/reference/conversion_factors.md`. The tests skip the one check that needs the mapping.
+> ℹ️ This is a public source export, not a standalone deployment. The installed skill uses the pinned production archive and requires an authorized private mapping for delivery. `benchmarks/mapping-internal.md`, `migration/reference/conversion_factors.md`, private evaluation inputs and the latest engagement records are not distributed. Tests requiring private data skip when it is absent. Deployment does not certify estimation accuracy.
 
 ---
 
@@ -253,4 +258,4 @@ python -m unittest tests.test_validate_scope tests.test_validate_estimate tests.
 * **Is the internal appendix safe to send?** No. Remove the internal estimation-basis section. The internal benchmark mapping is never shared and is not in this repo.
 * **Non-India engagement?** Hours work as usual; rates show `[regional rate card needed]`.
 
-> ℹ️ The YAML front matter in `SKILL.md` was rebuilt from the UC skill description (the skill API returns the body only). All other files are verbatim copies of the UC skill, minus the two internal-only files listed above.
+> ℹ️ The production renderer and tests come from the verified 4.0.0 bundle. For production routing and prerequisites, see [SKILL.md](SKILL.md) and [the profile](config/profile.example.yaml).

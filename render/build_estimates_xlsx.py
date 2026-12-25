@@ -11,7 +11,7 @@ REQUIRED_META = ["customer", "use_case", "version"]
 ROW_KEYS = ["workstream", "phase", "activity", "sub_activities", "deliverable",
             "effort", "resource", "trace", "weeks"]
 EFFORTS = {"Advisory", "Hands-on", "Conditional", "Buffer"}
-RESOURCES = {"FDE", "PM"}
+RESOURCES = {"FDE", "PM", "Partner"}  # v3.9: Partner = partner hands-on hours under FDE direction (never FDE hours)
 BANNED = re.compile(r"\bRSA\b|Resident Solutions? Architect", re.I)
 
 
@@ -69,10 +69,36 @@ def row_hours(r):
     return round(sum((x or 0) for x in r.get("weeks", [])), 2)
 
 
+def partner_sold(m):
+    """v3.9: True when Databricks sells the partner hours (they enter the Databricks total)."""
+    return bool(m.get("meta", {}).get("partner_sold_by_databricks"))
+
+
+def has_partner(m):
+    return any(r.get("resource") == "Partner" for r in m.get("rows", []))
+
+
+def partner_label(r):
+    """Sub-activities prefix for a Partner row: '<role> (partner)'."""
+    role = str(r.get("partner_role") or "Partner engineer").strip()
+    return role if role.lower().endswith("(partner)") else f"{role} (partner)"
+
+
+def partner_roles(m):
+    out = []
+    for r in m.get("rows", []):
+        if r.get("resource") == "Partner":
+            lab = partner_label(r)
+            if lab not in out:
+                out.append(lab)
+    return out
+
+
 def totals(m):
     rows = m["rows"]
     fde = sum(row_hours(r) for r in rows if r["resource"] == "FDE")
     pm = sum(row_hours(r) for r in rows if r["resource"] == "PM")
+    partner = sum(row_hours(r) for r in rows if r["resource"] == "Partner")
     nweeks = len(rows[0]["weeks"])
     last = 0
     for wk in range(nweeks):
@@ -81,14 +107,23 @@ def totals(m):
     rates = m.get("rates", {})
     india = str(m.get("meta", {}).get("region", "india")).lower() == "india"
     cost = (fde * float(rates.get("FDE", 0) or 0) + pm * float(rates.get("PM", 0) or 0)) if india else None
-    return {"fde_hours": round(fde, 2), "pm_hours": round(pm, 2),
-            "total_hours": round(fde + pm, 2), "weeks": last, "cost": round(cost, 2) if cost is not None else None}
+    sold = partner_sold(m)
+    if cost is not None and sold and partner:
+        pr = rates.get("Partner")
+        cost = cost + partner * float(pr) if isinstance(pr, (int, float)) else cost
+    out = {"fde_hours": round(fde, 2), "pm_hours": round(pm, 2),
+           "total_hours": round(fde + pm, 2), "weeks": last, "cost": round(cost, 2) if cost is not None else None}
+    if partner:  # v3.9 keys only when Partner rows exist (old reports unchanged)
+        out.update({"partner_hours": round(partner, 2), "partner_sold_by_databricks": sold,
+                    "databricks_total_hours": round(fde + pm + (partner if sold else 0), 2),
+                    "programme_hours": round(fde + pm + partner, 2)})
+    return out
 
 
 # ---------------------------------------------------------------- XLSX renderer
 import csv, os, sys
 
-LAYOUT_VERSION = "3.6"  # workbook layout; read_estimates_xlsx.py also reads 3.5 (no Overview, no Hands-on by, header row 2)
+LAYOUT_VERSION = "3.7"  # v3.9 workbook layout (Partner rows); read_estimates_xlsx.py also reads 3.5 (no Overview, no Hands-on by, header row 2) and 3.6
 META_KEYS = ["meta", "sow", "objective", "background", "disclaimer", "deliverables", "conditional_rows",
              "prerequisites", "databricks_provides", "customer_provides", "budget", "rate_source", "scenarios"]
 
@@ -115,8 +150,8 @@ def _plain_csv(m, out_path):
         w.writerow(["Sno", "Workstream", "Phases", "Activities/tasks", "Sub-activities", "Deliverables",
                     "Effort", "Resource", "Ownership", "Hands-on by", "Trace", "Hours"] + [f"Week {i+1}" for i in range(nweeks)])
         for i, r in enumerate(m["rows"], 1):
-            w.writerow([i, r["workstream"], r["phase"], r["activity"], r["sub_activities"], r["deliverable"],
-                        r["effort"], r["resource"], r.get("ownership", "Databricks"), _hands_on_by(r, m["meta"]), r["trace"], row_hours(r)] + r["weeks"])
+            w.writerow([i, r["workstream"], r["phase"], r["activity"], _sub_text(r), r["deliverable"],
+                        _effort_text(r), r["resource"], r.get("ownership", "Databricks"), _hands_on_by(r, m["meta"]), r["trace"], row_hours(r)] + r["weeks"])
     paths.append(est)
     ao = base + "_Assumptions_OOS.csv"
     with open(ao, "w", newline="", encoding="utf-8") as f:
@@ -129,10 +164,28 @@ def _plain_csv(m, out_path):
     return paths
 
 
+def PRICING_TOTAL_ROW(m):
+    """Pricing row holding the Databricks fee total: 4 without Partner rows (3.6 layout), 5 with them (v3.9)."""
+    return 5 if has_partner(m) else 4
+
+
+def _sub_text(r):
+    """Sub-activities cell; Partner rows are prefixed '<role> (partner) — ' (v3.9; the reader strips it)."""
+    return f"{partner_label(r)} — {r['sub_activities']}" if r.get("resource") == "Partner" else r["sub_activities"]
+
+
+def _effort_text(r):
+    """Partner rows are hands-on work (v3.9); Conditional stays Conditional."""
+    return "Hands-on" if r.get("resource") == "Partner" and r.get("effort") != "Conditional" else r["effort"]
+
+
 def _hands_on_by(r, meta):
     """Who does the hands-on work for this row (v3.6). Advisory rows: the partner or customer builds; Databricks advises."""
     if r.get("hands_on_by"):
         return r["hands_on_by"]
+    if r.get("resource") == "Partner":
+        p = meta.get("partner")
+        return p if p and str(p).lower() not in ("none", "n/a", "") else "Partner"
     if r.get("effort") == "Advisory" and r.get("resource") == "FDE":
         p = meta.get("partner")
         return p if p and str(p).lower() not in ("none", "n/a", "") else "Customer"
@@ -141,7 +194,7 @@ def _hands_on_by(r, meta):
 
 # Visual standard (v3.6): restrained palette; dark text on light fills; status never by colour alone.
 PALETTE = {"title": "142A38", "header": "344D5C", "accent": "FF3621", "band": "F4F7F9", "border": "D7E1E6",
-           "input": "EAF3FF", "calc": "F1F4F6", "buffer": "FFF1D6", "pm": "EDE8F7", "bar": "8BCAE7", "warn": "FFF0CC"}
+           "input": "EAF3FF", "calc": "F1F4F6", "buffer": "FFF1D6", "pm": "EDE8F7", "partner": "E3F4E1", "bar": "8BCAE7", "warn": "FFF0CC"}
 
 
 def build(m, out_path, styled=True):
@@ -220,21 +273,31 @@ def build(m, out_path, styled=True):
           "Summary view. Edit the Estimation tab; figures here are live formulas.")
     first = 4  # Estimation first data row (header row 3)
     last = first + len(rows) - 1
+    hp, sold = has_partner(m), partner_sold(m)
     kv = [("Customer", meta["customer"]), ("Partner", meta.get("partner", "None")), ("Use case", meta.get("use_case", "")),
           ("Engagement type", f"{kind} ({meta.get('archetype', '')})"), ("Funding", meta.get("funding", "")),
           ("Duration (weeks)", nweeks), ("FDE hours (incl. buffer)", f'=SUMIF(Estimation!$H${first}:$H${last},"FDE",Estimation!$L${first}:$L${last})'),
-          ("PM hours", f'=SUMIF(Estimation!$H${first}:$H${last},"PM",Estimation!$L${first}:$L${last})'),
-          ("Total hours", "=B10+B11"), ("Estimated fees", f"=Pricing!D4"), ("Version", meta.get("version", 1))]
+          ("PM hours", f'=SUMIF(Estimation!$H${first}:$H${last},"PM",Estimation!$L${first}:$L${last})')]
+    if hp:  # v3.9: partner hands-on effort shown next to FDE/PM, never inside the FDE figure
+        kv += [("Partner hands-on effort (hours)", f'=SUMIF(Estimation!$H${first}:$H${last},"Partner",Estimation!$L${first}:$L${last})'),
+               ("Databricks total hours" + (" (incl. partner, sold by Databricks)" if sold else " (FDE + PM)"), "=B10+B11+B12" if sold else "=B10+B11"),
+               ("Programme effort (FDE + PM + Partner)", "=B10+B11+B12")]
+        hrs_rows, tot_rows = (10, 11, 12, 13, 14), (13, 14)
+    else:
+        kv += [("Total hours", "=B10+B11")]
+        hrs_rows, tot_rows = (10, 11, 12), (12,)
+    fee_row = 4 + len(kv)
+    kv += [("Estimated fees", f"=Pricing!D{PRICING_TOTAL_ROW(m)}"), ("Version", meta.get("version", 1))]
     for k, (a, b) in enumerate(kv):
         ov.cell(4 + k, 1, a); ov.cell(4 + k, 2, b)
     style_body(ov, 4, 3 + len(kv), 1, 2, band=False)
     if styled:
         for k in range(len(kv)):
             ov.cell(4 + k, 1).font = Font(bold=True, size=10, color="203440")
-        for rr in (10, 11, 12):
+        for rr in hrs_rows:
             ov.cell(rr, 2).number_format = hrs_fmt
-        ov.cell(13, 2).number_format = money
-        for rr in (12, 13):
+        ov.cell(fee_row, 2).number_format = money
+        for rr in tot_rows + (fee_row,):
             ov.cell(rr, 2).font = Font(bold=True, size=12, color=P["title"])
     r0 = 5 + len(kv)
     ov.cell(r0, 1, "Objective"); ov.cell(r0, 2, m.get("objective", ""))
@@ -244,22 +307,25 @@ def build(m, out_path, styled=True):
     ws_r = r0 + 2
     ov.cell(ws_r, 1, "What you get, by workstream")
     if styled: ov.cell(ws_r, 1).font = Font(bold=True, size=11, color=P["title"])
-    oh = ["Workstream", "Deliverables (count × artefact; exit)", "FDE hours", "Weeks active", "Databricks capability"]
+    oh = ["Workstream", "Deliverables (count × artefact; exit)", "FDE hours", "Weeks active", "Databricks capability", "Who builds"]
+    if hp:
+        oh.append("Partner hours")
     for c, h in enumerate(oh, 1):
         ov.cell(ws_r + 1, c, h)
     style_header(ov, ws_r + 1, 1, len(oh))
     wss = []
     for r in rows:
-        if r["effort"] in ("Buffer",) or r["resource"] != "FDE":
+        if r["effort"] in ("Buffer",) or r["resource"] not in ("FDE", "Partner"):
             continue
         if r["workstream"] not in wss:
             wss.append(r["workstream"])
     for k, wsn in enumerate(wss):
         rr = ws_r + 2 + k
         mine = [r for r in rows if r["workstream"] == wsn and r["resource"] == "FDE" and r["effort"] != "Buffer"]
-        act = [i for i, w_ in enumerate(map(sum, zip(*[r["weeks"] for r in mine]))) if w_]
+        prow = [r for r in rows if r["workstream"] == wsn and r["resource"] == "Partner"]
+        act = [i for i, w_ in enumerate(map(sum, zip(*[r["weeks"] for r in (mine or prow)]))) if w_]
         ov.cell(rr, 1, wsn)
-        ov.cell(rr, 2, "\n".join(f"• {r['deliverable']}" for r in mine if r.get("deliverable")))
+        ov.cell(rr, 2, "\n".join(f"• {r['deliverable']}" for r in (mine + prow) if r.get("deliverable")))
         ov.cell(rr, 3, f'=SUMIFS(Estimation!$L${first}:$L${last},Estimation!$B${first}:$B${last},A{rr},Estimation!$H${first}:$H${last},"FDE",Estimation!$G${first}:$G${last},"<>Buffer")')
         ov.cell(rr, 4, f"W{act[0]+1}–W{act[-1]+1}" if act else "")
         caps_ = []
@@ -268,11 +334,31 @@ def build(m, out_path, styled=True):
                 if c_.strip() and c_.strip() not in caps_:
                     caps_.append(c_.strip())
         ov.cell(rr, 5, ", ".join(caps_))  # v3.7
+        who = []  # v3.9: who does the hands-on work in this workstream
+        for r in mine:
+            if r.get("effort") == "Hands-on":
+                h_ = _hands_on_by(r, meta)
+                h_ = "Databricks FDE" if h_ == "Databricks" else h_
+                if h_ not in who:
+                    who.append(h_)
+        for r in prow:
+            if partner_label(r) not in who:
+                who.append(partner_label(r) + " under FDE direction")
+        if not who:
+            for r in mine:
+                h_ = _hands_on_by(r, meta)
+                if h_ not in who:
+                    who.append(h_)
+        ov.cell(rr, 6, ", ".join(who))
+        if hp:
+            ov.cell(rr, 7, f'=SUMIFS(Estimation!$L${first}:$L${last},Estimation!$B${first}:$B${last},A{rr},Estimation!$H${first}:$H${last},"Partner")')
     wl_ = ws_r + 1 + len(wss)
     style_body(ov, ws_r + 2, wl_, 1, len(oh))
     if styled:
         for rr in range(ws_r + 2, wl_ + 1):
             ov.cell(rr, 3).number_format = hrs_fmt
+            if hp:
+                ov.cell(rr, 7).number_format = hrs_fmt
             ov.row_dimensions[rr].height = max(30, 14 * (1 + str(ov.cell(rr, 2).value or "").count("\n")))
     nr = wl_ + 2
     cust = [x for x in (m.get("customer_provides") or m.get("prerequisites") or [])]
@@ -298,7 +384,7 @@ def build(m, out_path, styled=True):
     ov.cell(nr, 1, "Disclaimer"); ov.cell(nr, 2, m.get("disclaimer", "Estimates are indicative and based on current understanding; changes follow change control."))
     if styled:
         ov.cell(nr, 1).font = Font(bold=True, size=10); ov.cell(nr, 2).alignment = Alignment(wrap_text=True, vertical="top")
-    for col, wdt in zip("ABCD", (30, 80, 12, 14)):
+    for col, wdt in zip("ABCDEFG", (30, 80, 12, 14, 22, 26, 12)):
         ov.column_dimensions[col].width = wdt
     setup(ov, landscape=False)
 
@@ -347,11 +433,11 @@ def build(m, out_path, styled=True):
     for c, h in enumerate(heads, 1):
         es.cell(H, c, h)
     style_header(es, H, 1, len(heads))
-    rate_ref = {"FDE": "Pricing!$B$2", "PM": "Pricing!$B$3"}
+    rate_ref = {"FDE": "Pricing!$B$2", "PM": "Pricing!$B$3", "Partner": "Pricing!$B$4"}
     for i, r in enumerate(rows):
         rr = first + i
-        vals = [i + 1, r["workstream"], r["phase"], r["activity"], r["sub_activities"], r["deliverable"],
-                r["effort"], r["resource"], r.get("ownership", "Databricks"), _hands_on_by(r, meta), r["trace"]]
+        vals = [i + 1, r["workstream"], r["phase"], r["activity"], _sub_text(r), r["deliverable"],
+                _effort_text(r), r["resource"], r.get("ownership", "Partner" if r["resource"] == "Partner" else "Databricks"), _hands_on_by(r, meta), r["trace"]]
         for c, v in enumerate(vals, 1):
             es.cell(rr, c, v)
         wl, wr = L(wk0), L(wk0 + nweeks - 1)
@@ -372,7 +458,7 @@ def build(m, out_path, styled=True):
     if styled:
         for i, r in enumerate(rows):
             rr = first + i
-            tint = "buffer" if r["effort"] == "Buffer" else ("pm" if r["resource"] == "PM" else None)
+            tint = "buffer" if r["effort"] == "Buffer" else ("pm" if r["resource"] == "PM" else ("partner" if r["resource"] == "Partner" else None))
             for c in range(1, len(heads) + 1):
                 if tint:
                     es.cell(rr, c).fill = fill(tint)
@@ -388,7 +474,7 @@ def build(m, out_path, styled=True):
         es.cell(tr, ci["Cost"]).number_format = money
         es.cell(tr, ci["Hours"]).number_format = hrs_fmt
         es.auto_filter.ref = f"A{H}:{L(len(heads))}{last}"
-        lists = {"Effort": '"Advisory,Hands-on,Conditional,Buffer"', "Resource": '"FDE,PM"'}
+        lists = {"Effort": '"Advisory,Hands-on,Conditional,Buffer"', "Resource": '"FDE,PM,Partner"'}
         for h, f_ in lists.items():
             dv = DataValidation(type="list", formula1=f_, allow_blank=False)
             es.add_data_validation(dv); dv.add(f"{L(ci[h])}{first}:{L(ci[h])}{last}")
@@ -396,20 +482,32 @@ def build(m, out_path, styled=True):
     for c, h in enumerate(["Role", "Rate card (per hour)", "Hours", "Cost"], 1):
         es.cell(rs, c, h)
     style_header(es, rs, 1, 4)
-    for j, role in enumerate(["FDE", "PM"], 1):
+    roles_ = ["FDE", "PM"] + (["Partner"] if hp else [])
+    for j, role in enumerate(roles_, 1):
         rr = rs + j
         es.cell(rr, 1, role)
         es.cell(rr, 2, f"={rate_ref[role]}")
         es.cell(rr, 3, f'=SUMIF(H{first}:H{last},"{role}",{cH}{first}:{cH}{last})')
         es.cell(rr, 4, f"=IFERROR(B{rr}*C{rr},0)")
-    es.cell(rs + 3, 1, "Total"); es.cell(rs + 3, 3, f"=C{rs+1}+C{rs+2}"); es.cell(rs + 3, 4, f"=D{rs+1}+D{rs+2}")
-    style_body(es, rs + 1, rs + 2, 1, 4)
-    style_body(es, rs + 3, rs + 3, 1, 4, bold=True)
+    if hp:  # v3.9: Databricks total = FDE + PM (+ Partner only when sold by Databricks); programme effort = all three
+        dt = rs + 4
+        es.cell(dt, 1, "Databricks total" + (" (incl. partner, sold by Databricks)" if sold else " (FDE + PM; partner contracted separately)"))
+        es.cell(dt, 3, f"=C{rs+1}+C{rs+2}+C{rs+3}" if sold else f"=C{rs+1}+C{rs+2}")
+        es.cell(dt, 4, f"=D{rs+1}+D{rs+2}+D{rs+3}" if sold else f"=D{rs+1}+D{rs+2}")
+        es.cell(dt + 1, 1, "Programme effort (FDE + PM + Partner)"); es.cell(dt + 1, 3, f"=C{rs+1}+C{rs+2}+C{rs+3}")
+        style_body(es, rs + 1, rs + 3, 1, 4)
+        style_body(es, dt, dt + 1, 1, 4, bold=True)
+        sum_end = dt + 1
+    else:
+        es.cell(rs + 3, 1, "Total"); es.cell(rs + 3, 3, f"=C{rs+1}+C{rs+2}"); es.cell(rs + 3, 4, f"=D{rs+1}+D{rs+2}")
+        style_body(es, rs + 1, rs + 2, 1, 4)
+        style_body(es, rs + 3, rs + 3, 1, 4, bold=True)
+        sum_end = rs + 3
     if styled:
-        for rr in range(rs + 1, rs + 4):
+        for rr in range(rs + 1, sum_end + 1):
             es.cell(rr, 2).number_format = money; es.cell(rr, 3).number_format = hrs_fmt; es.cell(rr, 4).number_format = money
     if m.get("conditional_rows"):
-        cr = rs + 5
+        cr = sum_end + 2
         es.cell(cr, 1, "Conditional scope — excluded from the totals above; added only by written approval (change control)")
         if styled: es.cell(cr, 1).font = Font(bold=True, color=P["title"])
         chs = ["Activity", "Trigger", "Indicative FDE hours", "Deliverables", "Trace"]
@@ -435,7 +533,8 @@ def build(m, out_path, styled=True):
     gs = wb.create_sheet("Gantt Chart")
     pace, nf = meta.get("pace_hpw"), meta.get("fde_count", 1)
     gs.cell(1, 1, f"{meta['customer']} — Databricks FDE {kind} : {t['weeks']}-Week Gantt (tied to Estimation)")
-    gs.cell(2, 1, f"FDE {t['fde_hours']} h incl. buffer; pace {pace if pace else '?'} h/week × {nf} FDE; PM {t['pm_hours']} h; funding: {meta.get('funding','[funding]')}")
+    gs.cell(2, 1, f"FDE {t['fde_hours']} h incl. buffer; pace {pace if pace else '?'} h/week × {nf} FDE; PM {t['pm_hours']} h; "
+            + (f"Partner {t.get('partner_hours', 0)} h hands-on (not FDE; outside FDE capacity); " if hp else "") + f"funding: {meta.get('funding','[funding]')}")
     gs.merge_cells(start_row=2, start_column=1, end_row=2, end_column=nweeks + 4)
     if styled:
         gs.cell(1, 1).font = Font(bold=True, size=14, color=P["title"]); gs.cell(2, 1).font = Font(italic=True, size=9, color="536773")
@@ -454,7 +553,8 @@ def build(m, out_path, styled=True):
         gs.cell(rr, g0 + nweeks, f"=SUM({L(g0)}{rr}:{L(g0+nweeks-1)}{rr})")
     gl = gh + len(rows)
     style_body(gs, gh + 1, gl, 1, nweeks + 4, band=False)
-    sums = [("FDE total (hrs)", "FDE"), ("PM total (hrs)", "PM"), ("Weekly total (hrs)", None)]
+    sums = [("FDE total (hrs)", "FDE"), ("PM total (hrs)", "PM")] + ([("Partner total (hrs, weekly)", "Partner")] if hp else []) + \
+           [("Weekly programme total (hrs)" if hp else "Weekly total (hrs)", None)]
     for j, (lab, role) in enumerate(sums, 1):
         rr = gl + j
         gs.cell(rr, 1, lab)
@@ -522,22 +622,37 @@ def build(m, out_path, styled=True):
         ps.cell(j, 2, rates.get(role) if india else "[regional rate card needed]")
         ps.cell(j, 3, f"=Estimation!C{rs + j - 1}")
         ps.cell(j, 4, f"=IFERROR(B{j}*C{j},0)")
-    ps.cell(4, 1, "Total"); ps.cell(4, 3, "=C2+C3"); ps.cell(4, 4, "=D2+D3")
-    nxt = 5
-    if m.get("budget"):
-        ps.cell(5, 1, "Budget"); ps.cell(5, 4, m["budget"])
-        ps.cell(6, 1, "Headroom"); ps.cell(6, 4, "=D5-D4")
+    TR = PRICING_TOTAL_ROW(m)
+    if hp:  # v3.9 Partner row (B4 is the single partner rate; null -> "[partner rate]")
+        pr = rates.get("Partner")
+        ps.cell(4, 1, "Partner — " + ", ".join(partner_roles(m)) + (" (sold by Databricks)" if sold else " (contracted by partner — not in Databricks fee)"))
+        ps.cell(4, 2, pr if isinstance(pr, (int, float)) else "[partner rate]")
+        ps.cell(4, 3, f"=Estimation!C{rs + 3}")
+        ps.cell(4, 4, f"=IFERROR(B4*C4,0)")
+        ps.cell(5, 1, "Databricks total" + (" (incl. partner)" if sold else " (FDE + PM)"))
+        ps.cell(5, 3, "=C2+C3+C4" if sold else "=C2+C3"); ps.cell(5, 4, "=D2+D3+D4" if sold else "=D2+D3")
+        ps.cell(6, 1, "Programme effort (FDE + PM + Partner)"); ps.cell(6, 3, "=C2+C3+C4")
         nxt = 7
+    else:
+        ps.cell(4, 1, "Total"); ps.cell(4, 3, "=C2+C3"); ps.cell(4, 4, "=D2+D3")
+        nxt = 5
+    if m.get("budget"):
+        ps.cell(nxt, 1, "Budget"); ps.cell(nxt, 4, m["budget"])
+        ps.cell(nxt + 1, 1, "Headroom"); ps.cell(nxt + 1, 4, f"=D{nxt}-D{TR}")
+        nxt += 2
     style_body(ps, 2, nxt - 1, 1, 4, band=False)
     if styled:
         for rr in range(2, nxt):
             ps.cell(rr, 2).number_format = money; ps.cell(rr, 3).number_format = hrs_fmt; ps.cell(rr, 4).number_format = money
-        for rr in (2, 3):
+        for rr in ((2, 3, 4) if hp else (2, 3)):
             ps.cell(rr, 2).fill = fill("input")
+        if hp:
+            ps.cell(4, 1).fill = fill("partner")
         for c in range(1, 5):
-            ps.cell(4, c).font = Font(bold=True, size=11, color=P["title"]); ps.cell(4, c).fill = fill("calc")
+            for rr in ((TR, TR + 1) if hp else (TR,)):
+                ps.cell(rr, c).font = Font(bold=True, size=11, color=P["title"]); ps.cell(rr, c).fill = fill("calc")
         if m.get("budget"):
-            ps.conditional_formatting.add("D6", CellIsRule(operator="lessThan", formula=["0"], fill=PatternFill("solid", fgColor="FDE5E3")))
+            ps.conditional_formatting.add(f"D{nxt - 1}", CellIsRule(operator="lessThan", formula=["0"], fill=PatternFill("solid", fgColor="FDE5E3")))
     ps.cell(nxt + 1, 1, m.get("rate_source", "Rates: FDE & Enablement Services Offerings - Rates & Pricing, India tier (pricing/rate-card-india.md)"))
     if styled: ps.cell(nxt + 1, 1).font = Font(italic=True, size=9, color="536773")
     if m.get("scenarios"):  # optional compact scenario comparison; read_estimates_xlsx.py only reads Pricing rows 2-3
@@ -566,7 +681,17 @@ def build(m, out_path, styled=True):
     mt = wb.create_sheet("_meta")
     payload = {k: m[k] for k in META_KEYS if k in m}
     payload["row_tags"] = [[r["activity"], r["scenarios"]] for r in rows if r.get("scenarios")]
-    payload["layout_version"] = LAYOUT_VERSION
+    payload["layout_version"] = LAYOUT_VERSION if has_partner(m) else "3.6"  # 3.7 only adds Partner rows; without them the 3.6 layout is kept
+    prs = [[r["activity"], r.get("partner_role"), r.get("sold_by", "partner"), r.get("effort")] for r in rows if r.get("resource") == "Partner"]
+    if prs:  # v3.9 round trip: partner_role / sold_by / original effort per Partner row (matched by activity)
+        payload["partner_rows"] = prs
+    if "Partner" in rates:
+        payload["partner_rate"] = rates.get("Partner")
+    if 'adaptive' in m:
+        # Private research stays in the private source, never inside the customer workbook.
+        payload['meta']={k:v for k,v in m['meta'].items() if k in ('customer','use_case','version','revision','archetype','region','fde_count','delivery','mode','pace_hpw','partner','delivery_model','partner_sold_by_databricks','platform_ready','packs','funding')}
+        payload.pop('sow',None)
+        if len(json.dumps(payload, ensure_ascii=False).encode('utf-16-le'))>65534:raise ValueError('Metadata exceeds Excel limit')
     mt.cell(1, 1, json.dumps(payload, ensure_ascii=False))
     mt.sheet_state = "hidden"
     try:
@@ -575,12 +700,16 @@ def build(m, out_path, styled=True):
     except Exception:
         pass
     wb.active = 0
+    import adaptive as rc2
+    if 'adaptive' in m:
+        rc2.attach(wb,m)
+    rc2.compact(wb)
     wb.save(out_path)
 
 
 def self_check(m, out_path):
     from openpyxl import load_workbook
-    wb = load_workbook(out_path)
+    wb = out_path if hasattr(out_path, "sheetnames") else load_workbook(out_path)
     want = ["Overview", "Assumptions & OOS", "Estimation", "Gantt Chart", "Volumetric", "Pricing"]
     problems = [f"missing tab {t}" for t in want if t not in wb.sheetnames]
     es = wb["Estimation"]
