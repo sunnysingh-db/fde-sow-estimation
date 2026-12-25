@@ -1,0 +1,7 @@
+---
+name: fde-install-wizard
+description: Guide a personal FDE SOW estimator install, upgrade or rollback. Never use for sizing requests.
+---
+Ask once for action, existing private catalog, schema (fde), volume (assets), personal name (my-fde-estimator), history (off), and prior release folder for rollback. Show proposed paths, inherited access, optional tables and missing Python packages. Require approval before writes. No grants. Stop on unexpected access or skill collisions.
+Use a clean reviewed clone of https://github.com/sunnysingh-db/fde-sow-estimation. Read setup_personal.py and install.py. On UC compute run setup_personal.prepare(catalog, schema, volume, name, spark.sql, history=history, rollback=folder_or_empty_string) from that checkout. Never interpolate user input into executable source. Stop on failure. Inspect returned PERSONAL.md, installed profile, manifest, and checksum. Ensure all destinations belong to selected catalog. For rollback compare digest to trusted prior installation record before activation.
+Use skill-authoring to create a user-home personal SKILL.md from the verified candidate. For upgrade or rollback read the existing personal skill first, preserve its prior release path and digest, show the change and require confirmation before replacing. Never touch shared skills. Verify registration by API readback and compare contents. Report release, paths, smoke result, rollback ID and unresolved prerequisites. Demo only until approved private mapping and any required migration evidence are provided. Never ask for credentials.
