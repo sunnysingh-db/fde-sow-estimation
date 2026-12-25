@@ -1,5 +1,11 @@
 # 📐 fde-sow-estimation
 
+## 4.1.0 portable installer preview (4.0 methodology)
+
+Use a clean trusted Git clone on Databricks compute with Python 3.10+, UC file access, openpyxl, python-docx, pytest, PyYAML and databricks-sdk installed. Create or choose a private writable UC volume; only trusted maintainers should have write access. From the checkout run `python install.py /Volumes/catalog/schema/volume --name my-fde-estimator --register` replacing the volume path and name. Omit `--register` to stage only. Registration uses the personal skill endpoint where available; otherwise ask Genie Code to create a personal skill using the generated PERSONAL.md verbatim. Never register the raw root SKILL.md for this mode.
+
+The installer builds and checks a local archive, runs a fictional three-document test and copies the release to the selected volume. No private mapping ships. Supply an approved `private/mapping-internal.md` under the installation name (Markdown rows with ENG-ID then blocked organisation name) before real use. Do not use demo data for production. Provide approved private migration factors when needed. No grants or tables are created. Feedback defaults to JSON. Edit `settings/profile.yaml` under the installation name and rerun to stage configuration changes. Review the new PERSONAL.md and explicitly update your personal skill through Genie Code; restore an older PERSONAL.md to roll back. Documents and settings stay outside releases. The sections below describe the original deployment, not portable installation requirements.
+
 > **From a customer email to a reviewable SOW draft, with every hour traceable.**
 > A Databricks Genie skill that scopes Forward Deployed Engineering (FDE) engagements, sizes them from benchmarks and rules (not gut feel), and produces customer-ready files.
 

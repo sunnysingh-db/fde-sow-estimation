@@ -26,6 +26,7 @@
 
 | Version | Date | Author | Files | Summary | Eval delta |
 |---|---|---|---|---|---|
+| 4.1.0 | 2026-12-25 | Sunny Singh | install.py, README.md | Portable installer preview; retains 4.0 methodology. | No accuracy claims. |
 | 4.0.0 | 2026-12-25 | Sunny Singh | SKILL.md, config/profile.example.yaml, render/, tests/, README.md | Adaptive workflow is the default for estimates, revisions and SOWs. Component-level sizing, dependency-aware updates, one capability map, cross-document checks and compact row heights on all seven visible tabs. The public export excludes private records. | 98 packaged tests passed with a fictional mapping fixture. Independent benchmark and golden-set rerun pending. |
 | 3.9.x | 2026-12-21–24 | Sunny Singh | render/, modules/sheet-spec.md, tests/ | Partner effort, costs and delivery ownership separated from FDE totals. Compact workbook layout trial. | Workbook regression only. |
 | 3.8.x | 2026-12-21 | Sunny Singh | SKILL.md, modules/migration-genie.md, migration/reference/effort_model.md | Pattern research, partial-build checks and directed partner migration sizing. Migration model changes pending owner review. | Independent validation outstanding. |
