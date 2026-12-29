@@ -16,6 +16,15 @@ def install(base: Path, name: str, register: bool = False) -> Path:
     """Stage a new immutable deployment; never replace an installed skill."""
     if not re.fullmatch('[a-z][a-z0-9-]{1,60}', name) or not base.is_dir():
         raise ValueError('Expected existing private volume and kebab-case skill name')
+    from importlib.util import find_spec
+    deps = {'docx':'python-docx','openpyxl':'openpyxl','pytest':'pytest'}
+    absent = [p for m,p in deps.items() if find_spec(m) is None]
+    if absent:
+        raise RuntimeError('Missing prerequisites: '+', '.join(absent))
+    required = ['SKILL.md','templates/consulting-reference.md'] + ['modules/'+m+'.md' for m in ('slide-evidence','estimate-powerpoint','ai-slide-generation','animated-video','consulting-review','slide-prompts')]
+    missing = [p for p in required if not (SRC/p).is_file()]
+    if missing:
+        raise ValueError('Incomplete checkout: '+', '.join(missing))
     home = base / name
     dest = home / 'releases' / (VERSION + '-' + uuid.uuid4().hex[:12])
     docs = home / 'documents'

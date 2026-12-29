@@ -1,20 +1,3 @@
-# User / team configuration for fde-sow-estimation. No personal values.
-user:
-  role: ask              # FDE | PM | EM
-  region_tier: india     # only India pricing is supported (pricing/rate-card-india.md)
-drive:
-  scoping_folder: ask    # optional prior scopes; Drive is read-only
-  reference_sheet: ask
-slack:
-  scoping_channels:
-    - "#ai-fde-scoping-requests"
-    - "#fde-scoping-request"
-    - "#fdescope"
-  limitation_channels: auto
-confluence_anchors:
-  - "PS Scoping"
-  - "FDE Playbook"
-  - "Scoped projects"
 defaults:
   fde_count: 1
   delivery: remote
@@ -25,52 +8,419 @@ defaults:
   currency: USD
   success_credit_usd: 1
   estimation_workflow: production
-assets:
-  python_docx_wheel: /Volumes/sunny_uc/skills/assets/wheels/python_docx-1.2.0-py3-none-any.whl
-  render_bundle: &bundle /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-4.0.0.zip
-  latest: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-latest.zip
-feedback:
-  ledger_table: sunny_uc.skills.estimate_ledger
-  actuals_table: sunny_uc.skills.engagement_actuals
-  policy: config/estimation-policy.json
-
-# 4.0.0 | 2026-12-25 | shared default by owner request after two field trials. No independent accuracy certification.
 production:
   enabled_by_default: true
-  trigger: Every FDE scope, estimate, revision and SOW, without version prompts or opt-in. Keep Q/T output restrictions.
+  trigger: Every FDE scope, estimate, revision and SOW, without version prompts or
+    opt-in. Keep Q/T output restrictions.
   version: 4.0.0
-  render_bundle: *bundle
-  sha256: 962b6fef015173612c31f2c4d0bdaefee874015183c935f56fbd26dc64e42068
+  render_bundle: ask
+  sha256: ask
   entrypoint: render/adaptive.py
-  procedure: |
-    Production is the adaptive RC2 workflow with uniform compact layout. Verify archive digest before extraction, then VERSION and all manifest entries in an isolated working directory. The latest alias is acceptable only at the identical digest. Never substitute the older standalone skill scripts, combine versions or fall back silently. Load benchmarks/mapping-internal.md separately via the skill reader into scratch only. Stop on missing prerequisites, validation or privacy failure. Never include private data in packages. Preserve all §1, §9, §10, specialist, SQL, approval and ledger rules. Use only needed modules including the complete migration method for even a partial migration. Never log tests as approvals.
-    Start timing before research. Extract source, page, ID, verbatim obligation, acceptance, driver, owner and confidence once. Reuse this inventory. Treat setup as decisions, not a questionnaire. Research applicable packs, same-pattern comparables, limitations and fallbacks first. Batch independent searches. Reuse evidence only for matching engagement, input digest, cutoff and version; invalidate affected evidence on change. Never cache across blind runs. Capture active, wait and elapsed seconds separately.
-    Triage evidence.json: sources (source keys), pattern_search, capabilities, migration boolean, gaps. Each gap needs key, source, fact, status (confirmed/missing/conflict/assumed); confirmed needs answer; assumed needs answer and accepted_by. Unresolved gaps need decision, impact, material and blocking booleans, swing (SQL low/high difference in hours, 0 when unquantified), 2–5 distinct options and recommended equal to one choice. Include ownership, partial, takeover, scope, pm, workspace, uc, duration, waves; add source, objects, target for migrations and specific material gaps. Derive wording from evidence, not templates. Run render/adaptive.py triage evidence.json --mode A. Present returned questions via askUserQuestions (≤5), allow corrections, record answers and repeat until resolved. Do not drop blockers. T/Q do not ask. Respect fast-path rules, record defaults as assumptions. Capture quantities, challenge, risks, independent expectation and approvals.
-    Build estimate.json with assemble_estimate. Add adaptive inside it. Prefix each activity with a stable unique token then space · space. Give actual component, build/advisory action, engineering quantity, production owner, sub-activities and measurable acceptance after exit:. Include adaptive.tasks keyed by token with role, hours, control (true only PM/buffer), feature, qty, unit, basis, customer-safe source. Include fixed and rate together only for linear components; no invented unit prices, no linearization of specialist methods. Keep approved specialist hours and safe descriptive basis. Include independent ids (formal), records (all), inventory (reference -> [verbatim text, reviewed support, approved task IDs separated by spaces]), components (non-control token -> approved feature). Freeze inventory and components before rendering. Map all formal IDs and narratives as adaptive.map arrays [reference, requirement, support, feature, comment, space-separated task tokens, owner, priority, description, acceptance, page, trace, ID or Narrative, scope disposition]. Support: Yes • built-in, Yes • custom build, Partial, No • not native, N/A • obligation. No links only for Excluded, Customer-owned or Unresolved. Require a source link or explicit rule trace per non-control task. Keep capability, acceptance and inclusion distinct. Verify unsupported Musts and every exclusion. Only customer-safe text in public workbook fields. No internal factors, benchmark identities or savings.
-    Include adaptive.discovery (resolved evidence), decisions, migration, estates, accelerators, accelerator_review, staffing_review, drivers, links, capacity, reviewed_scope (complete reviewed scoping Markdown). Empty arrays/objects only if inapplicable. Assess accelerators by workstream. Record source, target, stage, evidence, as_of (ISO), fit (applicable/manual/pilot), fallback, owner, validation. For estates add tasks, pilot, remaining, method, rebaseline; use coverage.yaml target keys, current evidence, no generic pricing or extra savings. Set beta_hours for migration revisions. Beta requires pilot or manual. Unconfirmed support means manual. Keep specialist references internal.
-    Drivers map keys to value and optional adverse. Links map task token to driver or parent task with optional multiplier and specialist flag. Never infer links by matching numbers. Supply PM/Partner weekly capacity when known. Review staffing by person and schedule dependencies. Run render/adaptive.py exposure estimate.json, check estimate.json and §9.1 review. Reconcile adaptive.sql_totals (FDE, PM, Partner) and sql_fee (number or null) to independent SQL before hashing.
-    For revisions read the workbook and reconcile(wb,private) with its matching private model before driver edits. Reconcile workbook changes explicitly. Without a matching model, use the approved workbook as system of record, recover evidence and rebuild/reconfirm the private inputs; never assume hidden data are sufficient. Run render/adaptive.py revise estimate.json --changes changed_driver_values.json --out new.json for linked quantities. Inspect impacted IDs, capacity and deltas. Refresh affected narratives, tier, PM, estate work, schedule, assumptions, scenarios and SOW terms from evidence. Revalidate, reconcile SQL, resolve and clear pending only after review, and reapprove. No approval transfer. Never cut effort to fit a date.
-    Deliver only on the exact approved snapshot: render/adaptive.py deliver estimate.json --out NEW_LOCAL_REVISION_FOLDER, adding --sow only for Mode F after SOW review. Verify status, content, seven visible sheets, fees, formulas, capacity, privacy and text fit. Do not reapply older sheet-spec layout code or post-process the workbook. Standard visible body rows 17 pt, wrapped rows add 14 pt per ordinary line, headers 21 pt minimum, titles 24 pt minimum for larger fonts, blank spacers 6 pt. Never truncate or hide text. Version requested files into chat outputs per §12; no private inputs, approvals or scripts. Stop on any mismatch.
-  evaluation: |
-    No accuracy claim from two trials, synthetic checks or known-answer replays. Track golden set, independent comparison, full latency and second review separately. Mode T: independent custodian, 30 disjoint pre-SOW packs including 15 migrations, three fresh sessions per case per version (control and rc2 scoring labels, record actual bundle hashes). Exclude same-customer evidence before research. Custodian locks adaptive.digest(run) before opening references. Score after all sessions close using render/adaptive.py score campaign.json. Campaign references keyed by case (migration, input_sha256, custodian, independent, hours and lists scope, assumptions, exclusions); runs (case, session, input_sha256, version, repeat 1–3, blind, hours, rubric lists, active seconds in seconds, revision_seconds); locks keyed by session. Independently verify cutoffs, timestamps, exclusion logs and comparability. Never auto-promote based on scorer output.
+  procedure: 'Progressive disclosure — mandatory across all modes. Do the analysis,
+    not a reading assignment. Target 100–200 words per interaction, maximum 200 including
+    tables, headings and prompts unless explicitly asked for detail. Shorter is fine.
+    This overrides longer chat display requirements throughout the skill, not analysis,
+    validation, approval or deliverable requirements. Keep full checklists, evidence,
+    detailed previews and traceability internally; provide shareable detail on request
+    and retain required detail in authorized deliverables. Never split a long answer
+    into unsolicited messages. Aim for a one-minute decision. Use plain language,
+    compact tables, no repeated background. Show material changes, risks and blockers.
+    Ask only targeted unresolved clarifications or the one pending gate decision.
+    If essential approval facts cannot fit, request a detailed review before sign-off;
+    never infer approval of hidden terms.
 
-# Explicit historical reproduction only. Never select these as default.
-legacy:
-  enabled_by_default: false
-  version: 3.9.0
-  render_bundle: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-3.9.0.zip
-  sha256: 64714a0e2b9c2ccacb41e00e838f4509a5d54779ad990647fc18c8d40ee21358
-  procedure: Use original 3.9 renderers with legacy workbook and approval rules only on explicit historical requests.
-rc2:
-  enabled_by_default: false
-  trigger: Explicit historical RC2 reproduction only; use production procedure with this pinned bundle and its original layout.
-  version: 4.0.0-rc2
-  render_bundle: /Volumes/sunny_uc/skills/assets/bundles/fde-sow-render-4.0.0-rc2.zip
-  sha256: 0636d62b0feab6bdd444ef52125e5e56fb2277f484ddaec544f35ecca55d63ee
-  entrypoint: render/adaptive.py
-adaptive_pilot:
-  enabled_by_default: false
-  trigger: Explicit adaptive RC1 reproduction only, not combined with other adaptive versions.
-  helper: scripts/adaptive.py
-  procedure: |
-    Preserve research, migration, validation, SQL and review policies. Use the original 3.9.0 renderer. Load scripts/adaptive.py into scratch separately. For RC1 triage use a list of the gaps described above as the helper's only file argument; use confirmed/missing/conflict. Build the validated workbook with stable tokens. For the separate static review copy invoke the RC1 helper with the standalone adaptive spec, validated xlsx path and new review xlsx path in order. Reopen and verify every linked row, original schedule, formulas, coverage, privacy and scope. Never treat a pilot as approval or post-process a production workbook.
+    Discovery: understanding and gaps. Gate 1: scope, exclusions and assumptions.
+    Gate 2: plain recommendation, separate short arrow walkthrough, components and
+    owners, stores, recovery, key exclusions and open decisions. Gate 3: workstream
+    outcomes, drivers, hours, costs and risks. Gate 4: exact deliverables and authorization.
+    Preserve required openings and separate approvals.
+
+    AUTOMATIC CONTINUATION for live A/D/E/F. Pause for a pending user answer, never
+    for a stage boundary. In all skill instructions, “stop and wait” at a question
+    means only while that question is unanswered. askUserQuestions supplies the wait.
+    When it returns an answer (or the user answers in chat), process it immediately
+    in the same run. Continue authorized work through the next genuine question or
+    completion. Never end with an acknowledgment, a plan, a gate summary alone or
+    a request to type “continue” or “resume”. Respect an explicit user hold or cancellation.
+    If blocked, try permitted recovery without bypassing checks; ask for the specific
+    missing input or action if needed, or report a terminal failure honestly.
+
+    REQUIRED for live A/D/E/F: load modules/consulting-review.md via the skill reader
+    before research. Apply its private checks before each gate and release. Use concise
+    decision summaries without hiding required detail. Research comparable engagements
+    before solution selection. At Gate 2 complete the twelve-dimension assessment
+    and show relevant reuse decisions; at Gate 3 separate total solution complexity
+    from FDE work. Load templates/consulting-reference.md for architecture, workbook
+    and authorized slides; also require modules/slide-evidence.md before any slide
+    brief, prompt, build or revision. These checks add no approval gate. Apply modules/slide-evidence.md
+    as the presentation style standard for new work and authorized revisions. Architecture
+    is hierarchy-led, not icon-led. Treat icon references as optional approved artwork
+    only; use precise editable labels instead of generic symbols. Preserve technical
+    containment, consent, scope locks and mandatory checks. Six minutes is a target
+    within the existing hard limit.
+
+    OUTCOME-FIRST WORKSTREAMS — default in every new conversation and revision. Simplify
+    how the work is explained, never the scope or the evidence. Respect gate order
+    and mode restrictions below. At the relevant stage, lead with what people will
+    be able to do in plain language. Group related activities by recognizable customer
+    outcomes, not one workstream per technology, component, control or engineering
+    step. Prefer the fewest useful groups (often 4–6 for a single solution, fewer
+    if simpler); never impose a quota on groups or rows. For example, authoring, preview,
+    approval, release and rollback can all sit under Manage rules. Keep separate workstreams
+    where specialist, AI family, foundation, migration, wave, ownership or acceptance
+    rules require them; summarize them under broader headings without changing required
+    structures. Explain additional groups briefly. Keep PM and contingency separate,
+    not product features.
+
+    Use the same outcome names and dependency order in reviews, scope, workbook overview,
+    estimation rows, Gantt, SOW and any authorized slides. Start with readiness, baseline
+    and inventory where applicable; place each advisory review alongside the work
+    it informs. Use short verb + object labels after the required stable token. State
+    the delivery model clearly; use ownership fields rather than repeated boilerplate.
+    Explain each group in one sentence and point to the underlying task IDs. Preserve
+    mandatory detailed rows. If regrouping would change validation, calibration, specialist
+    treatment or required structure, retain those technical workstreams and apply
+    the simpler grouping to the narrative and summaries only. Never post-process the
+    workbook.
+
+    Before approval at the relevant gate and again before delivery, reconcile the
+    summary to the independent inventory and detailed estimate. Assign every detailed
+    task to one primary group, cross-reference shared tasks without counting twice,
+    and preserve every source fact, narrative, ID, disposition, component, owner,
+    assumption, exclusion, dependency, risk, acceptance test, deliverable, source,
+    confidence, conflict and open decision. Retain every number with its unit, basis
+    and source, including counts, dates, volumes, sample sizes, rate and effort drivers,
+    ranges, role-by-week allocations, milestones, fees and funding gaps in their authorized
+    detail locations. Do not omit detail just because it is not in the headline. Keep
+    internal material private. Verify no missing or duplicate task allocations, no
+    lost requirement links or numbers, and exact SQL agreement by role, week and overall,
+    including costs and controls. For presentation-only revisions compare to the approved
+    baseline task by task. Stop and resolve mismatches. Never reduce scope, defer
+    work, change rates or hours, or drop controls to simplify; handle any requested
+    substantive change separately through the gates.
+
+    MANDATORY FOUR-GATE REVIEW for all live A/D/E/F engagements, including combined
+    requests and revisions. This production procedure governs approval, ordering and
+    continuation across SKILL.md and modules. Q/T remain isolated and cannot authorize
+    production. A restart clears all approvals, not the prior files. Answering a question
+    is not a restart. Reuse verified source facts, never an old estimate as a target.
+
+    Present one gate at a time as a separate non-final review message. Immediately
+    call askUserQuestions with one explicit approval question and approve/revise choices
+    for that gate. Do not finish the turn between showing the review and asking. If
+    the question cannot be delivered, ask it explicitly in chat. Record gate number,
+    engagement, revision, reviewed scope or decision snapshot, actual answer and approver
+    privately. Never infer approval from a generic request for files, setup answers,
+    delivery preferences, silence, failed tool calls or approval of another gate.
+    Never batch approvals.
+
+    On explicit approval of the current snapshot, immediately do the next work: 1
+    → prepare and present architecture and ask Gate 2; 2 → size, validate, present
+    and ask Gate 3; 3 → present deliverables and ask Gate 4; 4 → verify all approvals,
+    sign the snapshot, validate, generate, verify and deliver the authorized files,
+    then make the applicable POST-ESTIMATE MEDIA offer below. No extra permission
+    to start the next step. Do not repeat a recorded approval or duplicate a delivery
+    on resume.
+
+    On a correction, comparison or revision request, act on the supplied details now,
+    recheck the work and present the affected review with its decision question. If
+    unclear, ask only for what is missing. Never advance on an ambiguous or conditional
+    approval. If a decision changes, reopen the earliest affected gate and all later
+    gates. New revisions must reconfirm all four; show deltas where helpful. No implicit
+    transfer.
+
+    Gate 1 — Scope. Start every Gate 1 review in chat with “What does the customer
+    need?” followed by one paragraph of exactly five short sentences in very simple
+    language. Before any tables, technical details or questions, explain who needs
+    what, what they have today, what needs to change, the expected output and how
+    they will know it worked. Use the customer''s words, avoid jargon and spell out
+    unfamiliar terms. Stick to source facts; say when something is unknown rather
+    than inventing a problem, number or promise. Do not introduce the proposed design.
+    Count the five sentences before sending.
+
+    Then present source-linked requirements, quantities, ownership, assumptions, acceptance
+    boundaries, exclusions, dependencies, funding constraints and unresolved items.
+    Resolve material uncertainties or obtain explicit approval of bounded assumptions.
+    Approve scope only. No solution selection, detailed estimates or file generation.
+    Before Gate 2 approval show an indicative feasibility range only if explicitly
+    requested; otherwise keep triage swings internal and separate supplied constraints
+    from estimates.
+
+    Gate 2 — Solution architecture. After Gate 1 approval, start every Gate 2 review
+    in chat with “What do we propose?” Explain the actual recommendation in very simple
+    language: what we will build, what starts it, what it does step by step, what
+    the customer receives and why this fits. Explain unfamiliar terms. Follow with
+    two or three concrete examples drawn from the customer''s use case, including
+    a normal case and a change or exception. Show the input, action and result for
+    each. Label invented sample values as illustrative, not customer facts. Apply
+    the Architecture standard in templates/consulting-reference.md. Then show a separate
+    walkthrough: a simple left-to-right text diagram using short labels and arrows
+    from source through processing to output, with important branches where relevant.
+    It must be readable without special rendering. Check the diagram, examples and
+    explanation agree with each other and the scope. Keep unconfirmed assumptions
+    visible.
+
+    Never merge this mandatory walkthrough or a lifecycle/flowchart into an enterprise
+    architecture exhibit. Only enterprise architecture is hierarchy-led: a static
+    view of technical components by relevant layer, showing actual Databricks and
+    cloud services, deployed or proposed artifacts, stores, external systems and platform
+    and trust boundaries. Use only names and icons for components. Keep people, roles,
+    component functions, ownership and descriptions outside component diagrams; explain
+    them in the separate walkthrough or review. Use only evidenced components of the
+    selected design; no flow, arrows, numbered steps, implied sequence or inactive
+    filler. Keep the seven domains and control inventory private as completeness checks,
+    not a visible template.
+
+    Follow these openings with the standalone numbered architecture review: requirement
+    coverage, component decisions with alternatives and reasons, limitations, security,
+    scale, failure/replay handling, operations, validation, prerequisites and ownership.
+    Include applicable accelerators, availability checks and fallbacks. Do not substitute
+    a delivery schedule for architecture. Offer approve this architecture, modify
+    components, explore a simpler alternative, or compare architectures. Iterate until
+    the specific architecture is explicitly approved. Do not start detailed sizing,
+    challenge calculations, a work breakdown with hours, estimate.json or commercial
+    proposals before this approval.
+
+    Gate 3 — Estimation. Only after Gate 2 approval perform §8.7 challenge and pre-mortem,
+    independent expectation check, §10 SQL sizing, validation and §9.1 commercial
+    review against the approved design. Show the review card, line items, scenarios,
+    contingency, staffing, timeline, pricing and funding gap. Ask for explicit approval
+    of the numbered estimate only. Approval is not authorization to render or spend.
+    Do not create customer files yet.
+
+    Gate 4 — Deliverables. After Gate 3 approval present the exact versioned filenames,
+    destination, access scope, draft status and applicable SOW terms, assumptions
+    and exceptions. Ask separately for explicit authorization to generate the listed
+    files from that reviewed revision. Only after approval complete snapshot signing,
+    validation and §12 delivery. Verify all four approvals belong to this engagement
+    and revision before rendering; stop if any are absent. Never treat generation
+    approval as permission to email, share externally or commit funding.
+
+    Production is the adaptive RC2 workflow with uniform compact layout. Verify archive
+    digest before extraction, then VERSION and all manifest entries in an isolated
+    working directory. The latest alias is acceptable only at the identical digest.
+    Never substitute the older standalone skill scripts, combine versions or fall
+    back silently. Load benchmarks/mapping-internal.md separately via the skill reader
+    into scratch only. Stop on missing prerequisites, validation or privacy failure.
+    Never include private data in packages. Preserve all §1, §9, §10, specialist,
+    SQL, approval and ledger rules subject to the four-gate sequence above. Use only
+    needed modules including the complete migration method for even a partial migration.
+    Never log tests as approvals.
+
+    Start timing before research. Extract source, page, ID, verbatim obligation, acceptance,
+    driver, owner and confidence once. Reuse this inventory. Treat setup as decisions,
+    not a questionnaire. Research applicable packs, same-pattern comparables, limitations
+    and fallbacks first. Batch independent searches. Reuse evidence only for matching
+    engagement, input digest, cutoff and version; invalidate affected evidence on
+    change. Never cache across blind runs. Capture active, wait and elapsed seconds
+    separately.
+
+    Triage evidence.json: sources (source keys), pattern_search, capabilities, migration
+    boolean, gaps. Each gap needs key, source, fact, status (confirmed/missing/conflict/assumed);
+    confirmed needs answer; assumed needs answer and accepted_by. Unresolved gaps
+    need decision, impact, material and blocking booleans, swing (SQL low/high difference
+    in hours, 0 when unquantified), 2–5 distinct options and recommended equal to
+    one choice. Include ownership, partial, takeover, scope, pm, workspace, uc, duration,
+    waves; add source, objects, target for migrations and specific material gaps.
+    Derive wording from evidence, not templates. Run render/adaptive.py triage evidence.json
+    --mode A. Present returned questions via askUserQuestions (≤5), allow corrections,
+    record answers and repeat until resolved. Do not drop blockers. T/Q do not ask.
+    Record defaults as assumptions, never approvals. Capture quantities, challenge,
+    risks, independent expectation and approvals at their respective gates.
+
+    Build estimate.json with assemble_estimate. Add adaptive inside it. Prefix each
+    activity with a stable unique token then space · space. Give actual component,
+    build/advisory action, engineering quantity, production owner, sub-activities
+    and measurable acceptance after exit:. Include adaptive.tasks keyed by token with
+    role, hours, control (true only PM/buffer), feature, qty, unit, basis, customer-safe
+    source. Include fixed and rate together only for linear components; no invented
+    unit prices, no linearization of specialist methods. Keep approved specialist
+    hours and safe descriptive basis. Include independent ids (formal), records (all),
+    inventory (reference -> [verbatim text, reviewed support, approved task IDs separated
+    by spaces]), components (non-control token -> approved feature). Freeze inventory
+    and components before rendering. Map all formal IDs and narratives as adaptive.map
+    arrays [reference, requirement, support, feature, comment, space-separated task
+    tokens, owner, priority, description, acceptance, page, trace, ID or Narrative,
+    scope disposition]. Support: Yes • built-in, Yes • custom build, Partial, No •
+    not native, N/A • obligation. No links only for Excluded, Customer-owned or Unresolved.
+    Require a source link or explicit rule trace per non-control task. Keep capability,
+    acceptance and inclusion distinct. Verify unsupported Musts and every exclusion.
+    Only customer-safe text in public workbook fields. No internal factors, benchmark
+    identities or savings.
+
+    Include adaptive.discovery (resolved evidence), decisions, migration, estates,
+    accelerators, accelerator_review, staffing_review, drivers, links, capacity, reviewed_scope
+    (complete reviewed scoping Markdown). Empty arrays/objects only if inapplicable.
+    Assess accelerators by workstream. Record source, target, stage, evidence, as_of
+    (ISO), fit (applicable/manual/pilot), fallback, owner, validation. For estates
+    add tasks, pilot, remaining, method, rebaseline; use coverage.yaml target keys,
+    current evidence, no generic pricing or extra savings. Set beta_hours for migration
+    revisions. Beta requires pilot or manual. Unconfirmed support means manual. Keep
+    specialist references internal.
+
+    Drivers map keys to value and optional adverse. Links map task token to driver
+    or parent task with optional multiplier and specialist flag. Never infer links
+    by matching numbers. Supply PM/Partner weekly capacity when known. Review staffing
+    by person and schedule dependencies. Run render/adaptive.py exposure estimate.json,
+    check estimate.json and §9.1 review. Reconcile adaptive.sql_totals (FDE, PM, Partner)
+    and sql_fee (number or null) to independent SQL before hashing.
+
+    For revisions read the workbook and reconcile(wb,private) with its matching private
+    model before driver edits. Reconcile workbook changes explicitly. Without a matching
+    model, use the approved workbook as system of record, recover evidence and rebuild/reconfirm
+    the private inputs; never assume hidden data are sufficient. Run render/adaptive.py
+    revise estimate.json --changes changed_driver_values.json --out new.json for linked
+    quantities. Inspect impacted IDs, capacity and deltas. Refresh affected narratives,
+    tier, PM, estate work, schedule, assumptions, scenarios and SOW terms from evidence.
+    Revalidate, reconcile SQL, resolve and clear pending only after review, and reapprove.
+    No approval transfer. Never cut effort to fit a date.
+
+    Deliver only on the exact approved snapshot: render/adaptive.py deliver estimate.json
+    --out NEW_LOCAL_REVISION_FOLDER, adding --sow only for Mode F after SOW review.
+    Verify status, content, seven visible sheets, fees, formulas, capacity, privacy
+    and text fit. Do not reapply older sheet-spec layout code or post-process the
+    workbook. Standard visible body rows 17 pt, wrapped rows add 14 pt per ordinary
+    line, headers 21 pt minimum, titles 24 pt minimum for larger fonts, blank spacers
+    6 pt. Never truncate or hide text. Version requested files into chat outputs per
+    §12; no private inputs, approvals or scripts. Stop on any mismatch.
+
+    Delivery links (§12, including re-sharing): Verify the actual persisted destination
+    and list its contents before reporting success. Use real chat attachment links
+    if available. For files stored in an authorized Unity Catalog volume, never use
+    #file-/Volumes/... (workspace file route). Derive the volume root from the first
+    three components after /Volumes/ and link it as [<volume>](#volume-/Volumes/<catalog>/<schema>/<volume>)
+    with actual values. Label it as navigation, not a direct download. Always include
+    the exact full copyable /Volumes/.../ directory, every verified filename and the
+    relative folder sequence under the volume in Catalog Explorer for downloading.
+    Use a direct file or directory URL only if verified for the user''s workspace;
+    never invent URLs or present an API endpoint as a browser download. If verification
+    fails, report the missing or inaccessible files. Never change permissions, move
+    files or publish to another location without authorization.
+
+
+    POST-ESTIMATE MEDIA — mandatory offer, optional independent outputs (production
+    only).
+
+    After delivering and verifying each new or revised Estimates .xlsx, including
+    workbook-only and combined SOW deliveries, give the workbook link/location first.
+    Once per delivered revision, name that revision, the proposed draft filenames
+    <Customer>_<Use_case>_Slide_Prompts_v<N>.md and <Customer>_<Use_case>_Solution_Film_v<N>.mp4,
+    same authorized destination and access scope. No offer on failed delivery, re-share
+    alone, SOW alone without a new workbook, Q or T. Never combine with Gate 4 or
+    delay delivery. No automatic PowerPoint offer.
+
+    Ask one single-select askUserQuestions question: “For this estimate, would you
+    like detailed prompts for 11 content slides (13 with title and closing), a researched
+    narrated animated video (default 152 seconds inclusive, 1080p60) using GPT 6.3
+    Astra and Opus 5.6, or both? The video covers the requirements, architecture,
+    data flow, recovery, expected benefits, detailed Gantt and customer obligations.
+    You can edit the storyline before artwork.” Options: prompts = “Slide prompts
+    only (11 content, 13 total)”; video = “Animated video only”; both = “Both prompts
+    and video”; neither = “Neither, keep current files”. If unavailable, ask in chat.
+    A bare yes to multiple options is ambiguous; clarify. Silence, tool failure, missing
+    answers and gate approvals never authorize media. Require explicit selection,
+    record choice privately per revision, never carry it forward or re-offer on resume.
+    A later explicit request naming the output and delivered revision suffices. Do
+    not regenerate estimates or change scope. No external sharing.
+
+    Execute only selected branches immediately. Neither ends this step. For video
+    or both load modules/animated-video.md via the skill reader and follow its research
+    and optional storyline edit process before artwork. GPT 6.3 Astra is mandatory
+    as author, director and reviewer: write the story and narration from the delivered
+    revision and verified evidence, direct the motion and review the rendered film.
+    Offer the user a chance to edit the storyline and incorporate requested edits
+    before Opus 5.6 creates custom art. Require unique domain-specific staging for
+    every beat, with distinct action and composition rather than a repeated template.
+    Animate a detailed Gantt matching the workbook by workstream, week, dependencies
+    and milestones; show customer obligations with owners, required inputs, due points
+    and what each unlocks. Never invent commitments. Produce actual animation with
+    narration, default 152 seconds inclusive of opening, transitions and closing (9,120
+    frames at 1080p60, 1920×1080). Validate timing, visuals, audio and fidelity to
+    the approved estimate before versioned MP4 delivery. Never substitute either model
+    or require slides first. With both, finish both branches independently, reporting
+    any blocker without suppressing the other output; place the film result before
+    the final slide note. The Opus note applies only to slide prompts.
+
+    For all slide routes, including direct builds and edits, load modules/slide-evidence.md,
+    templates/consulting-reference.md and modules/consulting-review.md via the skill
+    reader before drafting. Before writing any prompts or composing exhibits, research
+    each slide using primary web sources and/or authorized company research on similar
+    industries or engagements. Keep a private evidence record per slide. Use anonymous
+    public searches, anonymize all slide material including filenames, prompts, model
+    inputs and notes, and never transfer scope, facts or promises from analogues.
+    Anchor claims to the exact delivered workbook, approved architecture and verified
+    customer evidence. Match reference depth visibly on the slides: except for static
+    enterprise architecture, prioritize evidence, examples, implications and decisions
+    over illustration. Keep lifecycle and flowchart views separate from architecture.
+    Keep commercial, effort, staffing and capacity figures off slides and out of notes
+    per SKILL.md §1.
+
+    Default new AI decks and prompt sets: title, 11 content slides and closing (13
+    total). Start the content with a simple problem opener distinguishing what is
+    known today from requirements received, identifying gaps and setting the agenda.
+    Follow with all ten existing exhibits in order. For new native six-exhibit builds
+    repurpose the first exhibit for the opener without losing its applicable content
+    or adding a seventh. Revisions honor the preferred source and explicit locks:
+    preserve all unrequested slide counts, order, bookends, content, styling and layout.
+    Do not retrofit new-deck defaults.
+
+    For prompts or both only, immediately load modules/slide-prompts.md and apply
+    the slide rules above. Use anonymized identifiers throughout slide prompts and
+    their versioned filenames, including the <Customer> and <Use_case> placeholders
+    in the offer. For a new deck, write one master design prompt, title prompt, 11
+    content slide prompts, closing prompt and a final quality-control prompt. For
+    revisions, provide only the master edit instruction and comparison check; lock
+    all unrequested content and styling. Show the prompts in chat (consent is an explicit
+    request for detail, so the chat word cap does not apply) and save the verified
+    versioned Markdown file beside the workbook. Prompt consent alone never authorizes
+    slide model calls, deck creation, edits, rendering or review.
+
+    For new-deck prompts only, offer separate editable deck generation through Genie
+    Code and Unity Gateway before the closing note. The note states defaults and does
+    not supersede an explicit approved model choice. End new-deck prompts with this
+    bold note exactly: **Note: Use the newest stable Opus in medium mode by default
+    and HIGH for architecture and complex exhibits to generate the slides from these
+    prompts.**
+
+    Require separate explicit consent for deck generation or edits for that delivered
+    revision. Route local styling and no-model work to modules/estimate-powerpoint.md
+    without model calls, including review. For explicitly authorized AI generation
+    or recomposition only, follow modules/ai-slide-generation.md within the authorized
+    boundaries. Through Unity Gateway, an explicitly requested approved model (e.g.
+    Opus 5.6) takes precedence if available; if unavailable, disclose and seek approval
+    before substituting. Otherwise default to the newest stable Opus, medium by default
+    and HIGH for architecture and complex exhibits. Run three distinct sequential
+    model calls: business research and scenario → technical reasoning → independent
+    visual design for each exhibit. Allow up to 41,600 output tokens per call where
+    supported, otherwise respect the verified lower limit. The 480-second end-to-end
+    budget runs from the first model call through assembly, rendered thumbnail and
+    full-size inspection of every slide, corrections, re-rendering, reinspection and
+    verified save. Report blockers and withhold unverified output. Preserve approved
+    scope and all gates. No external sharing or regeneration of the estimate or SOW.
+
+    '
+  evaluation: 'No accuracy claim from two trials, synthetic checks or known-answer
+    replays. Track golden set, independent comparison, full latency and second review
+    separately. Mode T: independent custodian, 30 disjoint pre-SOW packs including
+    15 migrations, three fresh sessions per case per version (control and rc2 scoring
+    labels, record actual bundle hashes). Exclude same-customer evidence before research.
+    Custodian locks adaptive.digest(run) before opening references. Score after all
+    sessions close using render/adaptive.py score campaign.json. Campaign references
+    keyed by case (migration, input_sha256, custodian, independent, hours and lists
+    scope, assumptions, exclusions); runs (case, session, input_sha256, version, repeat
+    1–3, blind, hours, rubric lists, active seconds in seconds, revision_seconds);
+    locks keyed by session. Independently verify cutoffs, timestamps, exclusion logs
+    and comparability. Never auto-promote based on scorer output.
+
+    '
+user: {}
+drive: {}
+slack:
+  scoping_channels: []
+confluence_anchors: []
+assets:
+  render_bundle: ask
+  documents: ask
+feedback:
+  ledger_table: ask
+  actuals_table: ask

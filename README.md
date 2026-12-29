@@ -1,5 +1,8 @@
 # 📐 fde-sow-estimation
 
+## Start here — guidance 4.0.2, installer 4.1.0
+Use a fresh checkout and a private writable UC volume. Install dependencies listed below on Python 3.10+ compute. From the checkout first run `python install.py /Volumes/catalog/schema/volume --name my-fde-estimator` with your actual volume root. This stages a fictional smoke test without registration. Verify PERSONAL.md and the generated profile, then ask Genie Code to register PERSONAL.md as a new personal skill. No access to the originating workspace is needed. Do not use the legacy deployment paths below. Optional video and slide generation require separately available models, fonts and media tools. For production supply approved private inputs as described below. If the test fails, do not register; check package availability and volume read/write permissions.
+
 ## Conversational setup
 Ask Genie Code to create a personal skill named `fde-install-wizard` using the following instructions, then invoke it to install, upgrade or roll back your personal FDE estimator:
 
@@ -18,8 +21,8 @@ The installer builds and checks a local archive, runs a fictional three-document
 |---|---|
 | 👥 **For** | Any FDE, PM or EM in India scoping a Databricks engagement |
 | 🤖 **Runs in** | Genie One, Genie Code, Genie Agents |
-| 📦 **Source of truth** | Unity Catalog skill `sunny_uc.skills.fde-sow-estimation` |
-| 🏷️ **This repo** | v4.0.0 public export (25 Dec 2026) · see Versions below |
+| 📦 **Source of truth** | Unity Catalog skill `<catalog>.skills.fde-sow-estimation` |
+| 🏷️ **This repo** | 4.0.2 guidance (29 Dec 2026) · see Versions below |
 | 📄 **Produces** | Scoping doc `.docx` · Estimates workbook `.xlsx` · SOW `.docx` |
 
 ---
@@ -250,7 +253,7 @@ python -m pytest -q -rs tests
 | **4.0.0** *(this repo)* | Adaptive estimates and SOWs by default, component sizing, linked revisions, one capability map and compact seven-tab layout |
 | 3.9.x | Separate partner hours, commercial ownership and workbook round trips |
 | 3.8.x | Same-pattern research, takeover checks and migration delivery models |
-| 3.7.2 | Sizing review card + approval snapshot, technical / risk / floor / negotiated hour layers, assurance rules (EST-*, DELIV-CAP/EXIT), estimate ledger and close-out records in `sunny_uc.skills`, Databricks capability column |
+| 3.7.2 | Sizing review card + approval snapshot, technical / risk / floor / negotiated hour layers, assurance rules (EST-*, DELIV-CAP/EXIT), estimate ledger and close-out records in `<catalog>.skills`, Databricks capability column |
 | 3.6.0 | Reusable for any customer (no hardcoded estimates), new Overview tab layout, row-writing standard |
 | 3.5.0 / 3.3.0 | Scope model and scope validator, volume tiers, render bundle |
 | 3.2.1 | A6 Programme advisory archetype, `MATH-FLOOR`, scale-matched benchmarks, offline python-docx install |
