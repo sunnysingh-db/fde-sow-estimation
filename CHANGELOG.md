@@ -1,3 +1,7 @@
+# Portable export · 2026-12-30
+
+4.0.4 guidance with 4.1.0 portable installer. Preserve slide depth and independent composition; remove generation deadlines, checkpoint and review.
+
 # Portable export · 2026-12-29
 
 4.0.2 guidance with 4.1.0 portable installer. Adds review, presentation and video modules, private profile defaults and installation checks. No private mappings or engagement outputs.

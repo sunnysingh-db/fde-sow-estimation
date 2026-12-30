@@ -56,8 +56,7 @@ production:
     as the presentation style standard for new work and authorized revisions. Architecture
     is hierarchy-led, not icon-led. Treat icon references as optional approved artwork
     only; use precise editable labels instead of generic symbols. Preserve technical
-    containment, consent, scope locks and mandatory checks. Six minutes is a target
-    within the existing hard limit.
+    containment, consent, scope locks and mandatory checks. No presentation generation deadline. Checkpoint small batches and retry transient errors.
 
     OUTCOME-FIRST WORKSTREAMS — default in every new conversation and revision. Simplify
     how the work is explained, never the scope or the evidence. Respect gate order
@@ -392,10 +391,7 @@ production:
     and HIGH for architecture and complex exhibits. Run three distinct sequential
     model calls: business research and scenario → technical reasoning → independent
     visual design for each exhibit. Allow up to 41,600 output tokens per call where
-    supported, otherwise respect the verified lower limit. The 480-second end-to-end
-    budget runs from the first model call through assembly, rendered thumbnail and
-    full-size inspection of every slide, corrections, re-rendering, reinspection and
-    verified save. Report blockers and withhold unverified output. Preserve approved
+    supported, otherwise respect the verified lower limit. Require rendered inspection, corrections and verified save. Report blockers and withhold unverified output. Preserve approved
     scope and all gates. No external sharing or regeneration of the estimate or SOW.
 
     '
